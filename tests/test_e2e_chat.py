@@ -313,8 +313,12 @@ def test_m11_stale_session_id_does_not_wedge_the_page(chat_page):
     pg.reload(wait_until="networkidle")
     enter_chat(pg)
     expect(pg.locator("#chat")).to_be_visible(timeout=20000)
-    assert not pg.evaluate("localStorage.getItem('marquee.sid')"), \
-        "an unclaimable id is cleared"
+    # Wait for the condition rather than sampling it once: enterChat() reveals
+    # #chat *before* it awaits /api/goal and resume(), so the id is still being
+    # cleared at the moment the panel becomes visible. On a fast machine those
+    # awaits resolve in microseconds and a plain read happens to pass; on a
+    # loaded CI runner it does not.
+    pg.wait_for_function("() => !localStorage.getItem('marquee.sid')", timeout=20000)
 
 
 # ── C19: every recommendation opens onto its whole process ─────────────

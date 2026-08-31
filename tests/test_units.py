@@ -1074,6 +1074,39 @@ def test_s18_requirements_come_from_package_metadata():
     assert any("google-api-python-client" in r for r in reqs)
 
 
+def test_s18_auth_is_not_started_twice(monkeypatch):
+    """Two starts in flight at once would pop two authorization windows.
+
+    This began life as an end-to-end test, which made it a race: the assertion
+    only holds while the first job is still pending. On CI that job fails almost
+    immediately -- the [google] extra is absent, so it takes the install path and
+    the stubbed installer exits non-zero -- and once a job has finished, allowing
+    a retry is the correct behaviour, not a bug. The invariant actually worth
+    pinning down is "one in flight means no second worker", and that is
+    deterministic.
+    """
+    from marquee.web import server
+
+    targets = []
+
+    class _Thread:
+        def __init__(self, target=None, daemon=None):
+            targets.append(target)
+
+        def start(self):
+            pass                       # never runs, so the job stays pending
+
+    monkeypatch.setattr(server.threading, "Thread", _Thread)
+    monkeypatch.setattr(server, "_JOBS", {})
+
+    first = server._google_start()
+    second = server._google_start()
+
+    assert first["started"] is True and first["stage"] in ("deps", "auth")
+    assert second["started"] is False, "one already running means no second start"
+    assert len(targets) == 1, "a second worker thread must never be created"
+
+
 def test_s18_failed_install_raises_with_the_real_command(monkeypatch):
     """A failed install has to name the command it ran and the exit code -- "it
     failed" on its own is useless."""
@@ -1613,10 +1646,27 @@ def test_p12b_other_refresh_errors_are_not_swallowed(tmp_path, monkeypatch):
         "a server-side 503 is not an expired authorization"
 
 
+def _fake_googleapiclient(monkeypatch):
+    """Stub `googleapiclient.discovery` into sys.modules.
+
+    `recent_events` guards its import and returns "not installed" before
+    reaching anything else, so without this the tests below never get as far as
+    the code they are actually about. CI installs only the [web] extra, which is
+    deliberate -- it exercises the auto-install path -- so these tests have to
+    stand on their own rather than assume [google] is present.
+    """
+    import sys, types
+    m = types.ModuleType("googleapiclient.discovery")
+    m.build = lambda *a, **k: None
+    monkeypatch.setitem(sys.modules, "googleapiclient", types.ModuleType("googleapiclient"))
+    monkeypatch.setitem(sys.modules, "googleapiclient.discovery", m)
+
+
 def test_p13_calendar_health_is_remembered_for_cheap_polling(tmp_path, monkeypatch):
     """/api/status polls constantly, so it must not hit the real Google API."""
     from marquee import config
     from marquee.tools import gcal
+    _fake_googleapiclient(monkeypatch)
     monkeypatch.setattr(config, "DATA", tmp_path)
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "g.db")
     monkeypatch.setattr(gcal, "_creds",
@@ -1631,6 +1681,7 @@ def test_p14_real_failures_are_not_mislabelled_as_expired(tmp_path, monkeypatch)
     re-authorize sends them the wrong way."""
     from marquee import config
     from marquee.tools import gcal
+    _fake_googleapiclient(monkeypatch)
     monkeypatch.setattr(config, "DATA", tmp_path)
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "g.db")
     monkeypatch.setattr(gcal, "_creds",
@@ -1643,6 +1694,7 @@ def test_p14_real_failures_are_not_mislabelled_as_expired(tmp_path, monkeypatch)
 def test_p15_status_reports_calendar_health(tmp_path, monkeypatch):
     from marquee import config
     from marquee.tools import gcal
+    _fake_googleapiclient(monkeypatch)
     from marquee.web import server
     monkeypatch.setattr(config, "DATA", tmp_path)
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "g.db")

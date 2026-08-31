@@ -400,17 +400,6 @@ def test_s18_ui_tells_user_what_happens_after_the_drop(setup_page):
     expect(guide).to_contain_text("Allow")
 
 
-def test_s18_auth_is_not_started_twice(setup_page, configured_server):
-    """If the upload starts one and "continue" starts another, two authorization
-    windows open."""
-    import httpx
-    r1 = httpx.post(f"{configured_server}/api/upload/google-credentials",
-                    content='{"installed": {"client_id": "x", "client_secret": "y"}}').json()
-    assert r1["started"] is True and r1["stage"] in ("deps", "auth")
-    r2 = httpx.post(f"{configured_server}/api/auth/google/start", json={}).json()
-    assert r2["started"] is False, "one already running means no second start"
-
-
 def test_s18_every_actionable_console_step_has_a_deep_link(setup_page):
     """This is where a 403 access_denied comes from: step 4 was the only
     actionable step without a link, so people finished reading it with no idea
