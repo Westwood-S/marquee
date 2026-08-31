@@ -1,0 +1,1933 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0a0b'/%3E%3Cpath d='M6 11a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z' fill='%23e8b04b'/%3E%3Cpath d='M16 10v12' stroke='%230a0a0b' stroke-width='1.6' stroke-dasharray='2 2.4'/%3E%3C/svg%3E">
+<title>Marquee</title>
+<style>
+:root{
+  --bg:#0a0a0b; --bg-1:#111113; --bg-2:#17171a; --line:#232327;
+  --ink:#ecebe8; --ink-2:#a3a19c; --ink-3:#6b6964;
+  --amber:#e8b04b; --amber-dim:#8a6a2e; --amber-glow:rgba(232,176,75,.14);
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Songti SC",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  /* You cannot call an i18n function from inside ::after, so labels go through
+     CSS variables and setLang() rewrites them. */
+  --copy-label:"Copy"; --copied-label:"Copied";
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);
+  font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased;
+  display:flex;flex-direction:column;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+::selection{background:var(--amber-glow)}
+
+/* ── Bulb progress ────────────────────────── */
+.bulbs{display:flex;gap:9px;justify-content:center;margin-bottom:44px}
+.bulb{width:7px;height:7px;border-radius:50%;background:#26262a;
+  transition:background .45s ease,box-shadow .45s ease,transform .2s ease}
+.bulb.done{background:var(--amber-dim)}
+.bulb.seen{background:#45444a}          /* visited, but after the current step:
+                                           one notch brighter than unvisited */
+.bulb[data-i]{cursor:pointer}
+.bulb[data-i]:hover{background:var(--amber);transform:scale(1.35)}
+.bulb.on{background:var(--amber);box-shadow:0 0 12px 2px var(--amber-glow)}
+
+/* ── Setup wizard ─────────────────────────── */
+#setup{flex:1;display:flex;flex-direction:column;align-items:center;padding:44px 24px;overflow-y:auto}
+.card{margin:auto 0}
+.card{width:100%;max-width:498px;animation:rise .5s cubic-bezier(.2,.7,.3,1)}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.mark{font-family:var(--serif);font-size:15px;letter-spacing:.34em;text-transform:uppercase;
+  color:var(--amber);text-align:center;margin-bottom:8px;text-indent:.34em}
+.tag{text-align:center;color:var(--ink-3);font-size:12.5px;letter-spacing:.06em;margin-bottom:52px}
+h2{font-family:var(--serif);font-size:28px;font-weight:400;line-height:1.3;margin-bottom:12px;
+  letter-spacing:-.01em}
+.why{color:var(--ink-2);font-size:14px;margin-bottom:30px;line-height:1.7}
+.why a{color:var(--amber);text-decoration:none;border-bottom:1px solid var(--amber-dim);
+  padding-bottom:1px;white-space:nowrap}
+.why a:hover{border-color:var(--amber)}
+
+label{display:block;font-size:11px;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 8px}
+input[type=text],input[type=password],textarea{width:100%;background:var(--bg-1);
+  border:1px solid var(--line);border-radius:9px;padding:12px 14px;font-size:14px;
+  transition:border-color .2s,background .2s;font-family:var(--mono)}
+input:focus,textarea:focus{outline:none;border-color:var(--amber-dim);background:var(--bg-2)}
+input::placeholder{color:#4a4844;font-family:var(--mono)}
+.field{margin-bottom:18px}
+
+.row{display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-top:34px}
+.btn{background:var(--amber);color:#17130a;border:none;border-radius:9px;
+  padding:11px 26px;font-size:14px;font-weight:600;cursor:pointer;letter-spacing:.02em;
+  transition:transform .12s,filter .2s}
+.btn:hover{filter:brightness(1.09)} .btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.35;cursor:not-allowed;filter:none}
+.btn.ghost{background:transparent;color:var(--ink-2);border:1px solid var(--line)}
+.btn.ghost:hover{border-color:var(--ink-3);color:var(--ink)}
+.skip{margin-right:auto;color:var(--ink-3);font-size:13px;cursor:pointer;
+  background:none;border:none;transition:color .2s}
+.skip:hover{color:var(--ink-2)}
+
+
+/* Step-by-step guide */
+.guide{counter-reset:g;margin:26px 0 24px;padding:22px 24px 8px;background:var(--bg-1);
+  border:1px solid var(--line);border-radius:11px}
+.guide li{list-style:none;counter-increment:g;position:relative;padding-left:36px;
+  margin-bottom:17px;font-size:13.5px;line-height:1.8;color:var(--ink-2)}
+.guide li::before{content:counter(g);position:absolute;left:0;top:2px;width:23px;height:23px;
+  border-radius:50%;background:var(--bg-2);border:1px solid var(--line);color:var(--ink-3);
+  font-size:11px;display:grid;place-items:center;font-family:var(--mono)}
+.guide b{color:var(--ink);font-weight:600}
+.guide .k{color:var(--amber);font-weight:500;white-space:nowrap}
+.guide .warn{color:#d99a5b}
+.open{display:inline-flex;align-items:center;gap:7px;background:var(--bg-2);
+  border:1px solid var(--line);border-radius:8px;padding:7px 14px;font-size:13px;
+  color:var(--ink);text-decoration:none;margin:9px 0 3px;transition:border-color .2s}
+.open:hover{border-color:var(--amber-dim)}
+.open::after{content:"↗";color:var(--ink-3);font-size:11px}
+.copy{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12.5px;
+  color:var(--amber);background:#000;border:1px solid var(--line);border-radius:6px;
+  padding:5px 10px;cursor:pointer;margin:5px 0;transition:border-color .2s}
+.copy:hover{border-color:var(--amber-dim)}
+.copy::after{content:var(--copy-label);font-family:var(--sans);font-size:10.5px;color:var(--ink-3);
+  border-left:1px solid var(--line);padding-left:8px}
+.copy.done::after{content:var(--copied-label);color:#5aa86f}
+.vfy{margin-top:14px;font-size:13px;display:flex;align-items:flex-start;gap:9px;
+  min-height:20px;line-height:1.65}
+.vfy .dot{margin-top:5px}
+.vfy .err{font-family:var(--mono);font-size:12px;word-break:break-word}
+.vfy .dim{color:var(--ink-3)}
+.vfy.ok{color:#7bbf8c} .vfy.bad{color:#d4715a}
+.note{margin-top:22px;padding:13px 15px;background:var(--bg-1);border:1px solid var(--line);
+  border-radius:9px;font-size:13px;color:var(--ink-2);line-height:1.7}
+.note b{color:var(--ink);font-weight:600}
+.note.warn{border-color:#3a2f16;background:#1a150a}
+.code{font-family:var(--mono);font-size:12.5px;color:var(--amber);
+  background:#000;padding:2px 7px;border-radius:5px;display:inline-block}
+.bigcode{font-family:var(--mono);font-size:34px;letter-spacing:.22em;color:var(--amber);
+  text-align:center;padding:22px;background:#000;border-radius:11px;margin:20px 0;
+  text-indent:.22em}
+.state{font-size:13px;color:var(--ink-3);margin-top:16px;display:flex;align-items:center;gap:9px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ink-3);flex:none}
+.dot.ok{background:#5aa86f} .dot.bad{background:#c4553d}
+.dot.spin{background:var(--amber);animation:pulse 1.15s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.25}50%{opacity:1}}
+.drop{border:1px dashed var(--line);border-radius:9px;padding:26px;text-align:center;
+  color:var(--ink-3);font-size:13px;cursor:pointer;transition:border-color .2s,color .2s}
+.drop:hover,.drop.over{border-color:var(--amber-dim);color:var(--ink-2)}
+
+/* ── Chat ─────────────────────────────────── */
+#chat{flex:1;display:none;flex-direction:column;min-height:0}
+header{display:flex;align-items:center;gap:16px;padding:15px 26px;
+  border-bottom:1px solid var(--line);flex:none}
+header .mark{margin:0;font-size:12.5px;text-align:left}
+.pills{margin-left:auto;display:flex;gap:8px}
+.pill{font-size:11.5px;color:var(--ink-3);border:1px solid var(--line);
+  border-radius:20px;padding:3px 11px;white-space:nowrap}
+.pill b{color:var(--ink-2);font-weight:500}
+
+#stream{flex:1;overflow-y:auto;padding:44px 26px 20px}
+.inner{max-width:660px;margin:0 auto;display:flex;flex-direction:column;gap:30px}
+.hello{text-align:center;padding:70px 0;animation:rise .6s ease}
+.hello h1{font-family:var(--serif);font-size:31px;font-weight:400;margin-bottom:14px;
+  letter-spacing:-.01em}
+.hello p{color:var(--ink-3);font-size:14px;line-height:1.85}
+
+.me{align-self:flex-end;max-width:82%;background:var(--bg-2);border:1px solid var(--line);
+  border-radius:14px 14px 3px 14px;padding:13px 17px;font-size:14.5px;line-height:1.7}
+.them{align-self:flex-start;max-width:82%;font-size:15.5px;line-height:1.8;
+  font-family:var(--serif);animation:rise .4s ease}
+.them.say{white-space:pre-wrap}
+.them small{display:block;font-family:var(--sans);font-size:11px;letter-spacing:.13em;
+  text-transform:uppercase;color:var(--ink-3);margin-bottom:10px}
+
+.path{background:linear-gradient(180deg,var(--bg-1),#0d0d0f);border:1px solid var(--line);
+  border-radius:14px;padding:26px 28px;animation:rise .55s cubic-bezier(.2,.7,.3,1)}
+.path h3{font-family:var(--serif);font-size:22px;font-weight:400;line-height:1.35;
+  margin-bottom:10px}
+.path .rs{color:var(--ink-2);font-size:13.5px;line-height:1.75;margin-bottom:22px}
+.step{display:flex;gap:14px;padding:13px 0;border-top:1px solid var(--line)}
+.step .n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--bg-2);
+  border:1px solid var(--line);color:var(--ink-3);font-size:11px;font-family:var(--mono);
+  display:grid;place-items:center;margin-top:2px}
+.step.now .n{background:var(--amber);color:#17130a;border-color:var(--amber);font-weight:700}
+.step.done .n{background:var(--amber-dim);color:#17130a;border-color:var(--amber-dim)}
+.step .nm{font-size:14px;color:var(--ink-2)}
+.step.now .nm{color:var(--ink);font-weight:600}
+.step .dw{font-size:12px;color:var(--ink-3);margin-top:5px;line-height:1.65}
+.step.now .dw{color:var(--ink-2)}
+.work{font-family:var(--mono);font-size:12px;color:var(--ink-3);display:flex;
+  flex-direction:column;gap:5px;padding-left:2px}
+.work div{animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateX(-5px)}to{opacity:1;transform:none}}
+.work .t{color:var(--amber-dim)}
+
+/* Ticket stub */
+h3.sub{font-size:13px;font-weight:600;color:var(--ink-2);letter-spacing:.04em;
+  margin:26px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+h3.sub:first-of-type{margin-top:20px}
+.exp{margin-top:8px;font-size:12px;color:var(--amber);background:#1e1608;
+  border:1px solid #5a3a1a;border-radius:7px;padding:6px 10px;display:inline-block}
+.resumed{text-align:center;color:var(--ink-3);font-size:12px;margin:18px 0 6px}
+.linkish{background:none;border:none;color:var(--amber);font-size:12px;
+  cursor:pointer;text-decoration:underline;padding:0 4px}
+.poster{float:right;width:104px;border-radius:8px;margin:0 0 12px 16px;
+  border:1px solid var(--line);background:var(--bg-2);display:block}
+.tk-orig{font-size:12.5px;color:var(--ink-3);margin-top:2px;font-style:italic}
+.pill.warn{border-color:#5a3a1a;background:#1e1608;color:var(--amber);cursor:pointer}
+.pill.warn:hover{border-color:var(--amber-dim)}
+.failmeta{margin-top:7px;font-size:11.5px;color:var(--ink-3);line-height:1.7}
+.syn{color:var(--ink-2);font-size:13.5px;line-height:1.7;font-style:italic}
+.rev{color:var(--ink-2);font-size:13.5px;line-height:1.75;
+  border-left:2px solid var(--line);padding-left:12px}
+.ticket{background:linear-gradient(180deg,var(--bg-1),#0d0d0f);
+  border:1px solid var(--line);border-radius:14px;overflow:hidden;
+  animation:rise .55s cubic-bezier(.2,.7,.3,1)}
+.tk-top{padding:26px 28px 22px;border-bottom:1px dashed var(--line);position:relative}
+.tk-top::before,.tk-top::after{content:"";position:absolute;bottom:-8px;width:15px;height:15px;
+  background:var(--bg);border-radius:50%}
+.tk-top::before{left:-8px} .tk-top::after{right:-8px}
+.tk-title{font-family:var(--serif);font-size:26px;font-weight:400;line-height:1.25;
+  letter-spacing:-.01em}
+.tk-meta{color:var(--ink-3);font-size:12.5px;margin-top:7px;letter-spacing:.05em}
+.tk-meta .re{color:var(--amber);border:1px solid var(--amber-dim);border-radius:4px;
+  padding:1px 7px;margin-left:9px;font-size:11px}
+.tk-body{padding:24px 28px}
+.prose{font-size:15px;line-height:1.9;white-space:pre-wrap;color:#dedcd7}
+.sec{margin-top:26px;padding-top:22px;border-top:1px solid var(--line)}
+.sec h4{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink-3);
+  margin-bottom:13px;font-weight:500}
+.ev{list-style:none;display:flex;flex-direction:column;gap:11px}
+.ev li{font-size:13.5px;line-height:1.75;color:var(--ink-2);padding-left:17px;position:relative}
+.ev li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5px;
+  border-radius:50%;background:var(--amber-dim)}
+.bail{font-size:13.5px;line-height:1.8;color:var(--ink);background:#14100a;
+  border:1px solid #3a2f16;border-radius:9px;padding:15px 17px}
+.bail .at{display:inline-block;font-family:var(--mono);font-size:11px;color:#17130a;
+  background:var(--amber);padding:2px 8px;border-radius:4px;margin-right:9px;
+  font-weight:700;vertical-align:1px}
+.conf{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink-3);
+  margin-top:9px}
+.conf .bar{width:74px;height:4px;background:#1e1e22;border-radius:2px;overflow:hidden}
+.conf .bar i{display:block;height:100%;background:var(--amber)}
+.conf.low{color:#d99a5b}
+.res{font-size:13.5px;line-height:1.8;color:var(--ink-2);background:#131317;
+  border-left:2px solid var(--amber-dim);padding:14px 17px;border-radius:0 8px 8px 0}
+.stepwhy{font-size:13.5px;line-height:1.8;color:var(--ink-2);background:#131317;
+  border-left:2px solid var(--ink-3);padding:14px 17px;border-radius:0 8px 8px 0}
+.where{display:inline-flex;align-items:center;gap:8px;background:#000;
+  border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:13px}
+.where b{color:var(--amber);font-weight:500}
+.imdb{display:inline-flex;align-items:center;gap:7px;background:#000;
+  border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:13px;
+  color:var(--ink-2);text-decoration:none;margin-left:9px;transition:border-color .2s}
+.imdb:hover{border-color:var(--amber-dim);color:var(--ink)}
+a.where{text-decoration:none;color:var(--ink-2);transition:border-color .2s,color .2s}
+a.where:hover{border-color:var(--amber-dim);color:var(--ink)}
+a.where::after{content:"↗";color:var(--ink-3);font-size:11px;margin-left:2px}
+.jw{display:inline-flex;align-items:center;gap:7px;background:#000;
+  border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:13px;
+  color:var(--ink-2);text-decoration:none;margin-left:9px;transition:border-color .2s}
+.jw:hover{border-color:var(--amber-dim);color:var(--ink)}
+.jw::before{content:"JW";font-weight:700;font-size:11px;letter-spacing:.04em;
+  color:#17130a;background:#c8c5be;padding:2px 5px;border-radius:3px}
+.imdb::before{content:"IMDb";font-weight:700;font-size:11px;letter-spacing:.04em;
+  color:#17130a;background:var(--amber);padding:2px 5px;border-radius:3px}
+.tk-foot{display:flex;align-items:center;gap:12px;padding:15px 28px;
+  border-top:1px solid var(--line);background:#0b0b0d}
+.tk-foot .attr{margin-left:auto;font-size:10.5px;color:#46443f;letter-spacing:.03em}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.chip{background:var(--bg-2);border:1px solid var(--line);color:var(--ink-2);border-radius:18px;
+  padding:6px 14px;font-size:12.5px;cursor:pointer;transition:all .18s}
+.chip:hover{border-color:var(--amber-dim);color:var(--ink)}
+.chip.keep{border-color:var(--amber-dim);color:var(--amber)}
+.turn{text-align:center;font-size:11px;color:#3a3835;letter-spacing:.1em;margin:4px 0}
+.mini{background:none;border:1px solid var(--line);color:var(--ink-3);border-radius:7px;
+  padding:6px 13px;font-size:12.5px;cursor:pointer;transition:all .2s}
+.mini:hover{border-color:var(--ink-3);color:var(--ink)}
+
+/* Composer */
+.composer{flex:none;border-top:1px solid var(--line);padding:18px 26px 22px;background:var(--bg)}
+.cwrap{max-width:660px;margin:0 auto}
+.box{position:relative}
+.composer textarea{display:block;resize:none;min-height:58px;max-height:190px;padding:16px 58px 16px 18px;
+  border-radius:13px;font-family:var(--sans);font-size:14.5px;line-height:1.65;
+  scrollbar-width:none}          /* the composer still scrolls, it just doesn't
+                                    show a bar -- the caret is already in view, so
+                                    the bar is useless and sits on the send key */
+.composer textarea::-webkit-scrollbar{display:none}
+.send{position:absolute;right:11px;bottom:12px;width:34px;height:34px;border-radius:9px;
+  background:var(--amber);border:none;cursor:pointer;display:grid;place-items:center;
+  transition:opacity .2s,transform .12s}
+.send:active{transform:scale(.93)}
+.send[disabled]{opacity:.2;cursor:not-allowed}
+.send svg{width:15px;height:15px;stroke:#17130a;stroke-width:2.2;fill:none;
+  stroke-linecap:round;stroke-linejoin:round}
+.hint{text-align:center;color:#3f3d39;font-size:11px;margin-top:9px;letter-spacing:.03em}
+#stream::-webkit-scrollbar,#setup::-webkit-scrollbar{width:9px}
+#stream::-webkit-scrollbar-thumb,#setup::-webkit-scrollbar-thumb{
+  background:#1d1d21;border-radius:5px;border:3px solid var(--bg)}
+
+.toolbar{position:fixed;top:16px;right:20px;display:flex;align-items:center;gap:8px;z-index:50}
+.settings{display:none;align-items:center;gap:6px;background:var(--bg-1);
+  border:1px solid var(--line);border-radius:8px;color:var(--ink-2);font-size:12px;
+  padding:6px 12px;cursor:pointer;transition:all .2s;line-height:1}
+.settings.on{display:inline-flex}
+.settings:hover{color:var(--amber);border-color:var(--amber-dim)}
+.langsw{display:flex;gap:2px;
+  background:var(--bg-1);border:1px solid var(--line);border-radius:8px;padding:2px}
+.langsw button{background:none;border:none;color:var(--ink-3);font-size:11.5px;
+  padding:4px 10px;border-radius:6px;cursor:pointer;letter-spacing:.04em;
+  transition:background .18s,color .18s}
+.langsw button.on{background:var(--bg-2);color:var(--amber)}
+.langsw button:hover:not(.on){color:var(--ink-2)}
+
+/* ── Goal: the part they edit themselves ──── */
+#goalview{flex:1;display:none;flex-direction:column;align-items:center;
+  padding:44px 24px;overflow-y:auto}
+#goalview .card{max-width:660px;margin:auto 0}
+#goalview::-webkit-scrollbar{width:9px}
+#goalview::-webkit-scrollbar-thumb{background:#1d1d21;border-radius:5px;border:3px solid var(--bg)}
+.pill.act{cursor:pointer}
+.pill.act:hover{border-color:var(--amber-dim)}
+.pill.act:hover b{color:var(--amber)}
+.gtabs{display:flex;gap:2px;background:var(--bg-1);border:1px solid var(--line);
+  border-radius:9px;padding:3px;margin:4px 0 22px;width:fit-content}
+.gtabs button{background:none;border:none;color:var(--ink-3);font-size:12.5px;
+  padding:6px 16px;border-radius:7px;cursor:pointer;transition:background .18s,color .18s}
+.gtabs button.on{background:var(--bg-2);color:var(--amber)}
+.gtabs button:hover:not(.on){color:var(--ink-2)}
+.gstep{position:relative;width:100%;text-align:left;background:none;border:none;
+  border-top:1px solid var(--line);border-radius:0;padding:13px 8px;
+  cursor:pointer;transition:background .18s}
+.gstep:hover{background:#131317}
+.gstep .wt{font-size:13px;color:var(--ink-3);margin-top:5px;line-height:1.7}
+.gstep .est{font-family:var(--mono);font-size:11px;color:#46443f;margin-top:7px}
+/* "I'm on this step" only appears on hover: five steps each shouting a call to
+   action means none of them stands out.
+   Absolutely positioned so appearing and disappearing never changes the line
+   height -- a row of steps should not twitch as the mouse crosses it. */
+.gstep .set{position:absolute;right:10px;top:14px;font-size:11.5px;
+  color:var(--amber-dim);opacity:0;transition:opacity .18s}
+.gstep:hover .set{opacity:1}
+#gtext{min-height:54vh;font-size:12.5px;line-height:1.8;white-space:pre;
+  overflow-wrap:normal;overflow-x:auto;tab-size:2}
+.gmeta{font-family:var(--mono);font-size:11px;color:#46443f;letter-spacing:.03em;
+  margin-top:20px;display:flex;gap:16px;flex-wrap:wrap}
+
+/* ── How this recommendation was reached ──── */
+.tracebar{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;
+  background:var(--bg-1);border:1px solid var(--line);border-radius:20px;
+  padding:5px 14px;font-size:11.5px;color:var(--ink-3);cursor:pointer;
+  margin-bottom:-20px;transition:border-color .2s,color .2s}
+.tracebar:hover{border-color:var(--amber-dim);color:var(--ink-2)}
+.tracebar b{font-family:var(--mono);color:var(--amber);font-weight:500}
+.tracebar .go{color:#46443f;margin-left:2px}
+.tracebar:hover .go{color:var(--ink-3)}
+
+#traceview{flex:1;display:none;flex-direction:column;align-items:center;
+  padding:44px 24px;overflow-y:auto}
+#traceview .card{max-width:760px;margin:auto 0}
+#traceview::-webkit-scrollbar{width:9px}
+#traceview::-webkit-scrollbar-thumb{background:#1d1d21;border-radius:5px;border:3px solid var(--bg)}
+.tsum{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 20px}
+.tsum span{font-size:11.5px;color:var(--ink-3);border:1px solid var(--line);
+  border-radius:20px;padding:3px 11px}
+.tsum b{font-family:var(--mono);color:var(--ink-2);font-weight:500}
+.trl{border:1px solid var(--line);border-radius:11px;overflow:hidden;background:var(--bg-1)}
+.tre+.tre{border-top:1px solid var(--line)}
+.tre-h{width:100%;display:flex;align-items:center;gap:12px;background:none;border:none;
+  padding:11px 14px;cursor:pointer;text-align:left;transition:background .18s}
+.tre-h:hover{background:#131317}
+.tre-n{font-family:var(--mono);font-size:11px;color:#46443f;flex:none;width:18px}
+.tre-t{font-family:var(--mono);font-size:12.5px;color:var(--amber-dim);flex:none;
+  transition:color .18s}
+.tre.on .tre-t,.tre-h:hover .tre-t{color:var(--amber)}
+.tre.loop .tre-t{color:#d99a5b}
+.tre.err .tre-t{color:#d4715a}
+/* Ellipsize a long summary line -- a full trace can run to dozens of steps, and
+   it has to stay scannable before it can be readable */
+.tre-a{font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;flex:1;min-width:0;font-family:var(--mono)}
+.tre-ms{font-family:var(--mono);font-size:11px;color:#46443f;flex:none}
+.tre-b{padding:0 14px 15px}
+.tre-sec{font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink-3);
+  margin:11px 0 7px;display:flex;align-items:center;gap:10px}
+.tre-b pre{font-family:var(--mono);font-size:12px;line-height:1.7;color:var(--ink-2);
+  background:#0b0b0d;border:1px solid var(--line);border-radius:8px;padding:11px 13px;
+  max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+.tre-b pre::-webkit-scrollbar{width:8px;height:8px}
+.tre-b pre::-webkit-scrollbar-thumb{background:#1d1d21;border-radius:4px;border:2px solid #0b0b0d}
+.tcopy{margin-left:auto;background:none;border:none;color:var(--ink-3);font-size:10.5px;
+  letter-spacing:.06em;cursor:pointer;padding:0}
+.tcopy:hover{color:var(--amber)}
+.trow{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.trow .mini{margin-left:auto}
+/* Tool-result preview inside the live stream */
+.work .wr{color:#46443f;padding-left:14px}
+.work .wr.bad{color:#c4553d}
+
+/* ══ Cinema vocabulary ═════════════════════════════════
+   The ticket stub was already here; this extends the same language to every
+   component: the marquee bulb strip, film perforations, torn stub edges, the
+   letterboard, the leader card, changeover cues, the intermission slide, the
+   barcode, the timecode.
+   The rule is that decoration never carries information -- it only tells you at
+   a glance which part of the cinema you are standing in.
+   ══════════════════════════════════════════════════════ */
+
+/* ── Marquee: the bulbs along the bottom of the sign, with light sweeping
+   ── left to right ─────────────────────────────────── */
+.bulbrail{position:absolute;left:0;right:0;bottom:-3px;height:6px;pointer-events:none}
+.bulbrail::before,.bulbrail::after{content:"";position:absolute;inset:0;
+  background-image:radial-gradient(circle at 50% 50%,currentColor 0 1.5px,transparent 1.8px);
+  background-size:17px 6px;background-position:center}
+.bulbrail::before{color:var(--amber-dim);opacity:.55}
+.bulbrail::after{color:var(--amber);filter:drop-shadow(0 0 4px var(--amber-glow));
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 13%,transparent 26%);
+          mask-image:linear-gradient(90deg,transparent,#000 13%,transparent 26%);
+  -webkit-mask-size:230% 100%;mask-size:230% 100%;
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+  animation:chase 7.5s linear infinite}
+@keyframes chase{from{-webkit-mask-position:125% 0;mask-position:125% 0}
+                 to  {-webkit-mask-position:-125% 0;mask-position:-125% 0}}
+
+header{position:relative}
+.mark{text-shadow:0 0 20px var(--amber-glow)}
+/* The wordmark on the card is a real sign, with the bulb strip hung beneath it */
+.card .mark{position:relative;padding-bottom:11px}
+
+/* Wizard progress bulbs: the lit one breathes like a filament rather than
+   snapping on and off */
+.bulb.on{animation:filament 4.2s ease-in-out infinite}
+@keyframes filament{0%,100%{box-shadow:0 0 12px 2px var(--amber-glow)}
+                    47%{box-shadow:0 0 15px 3px rgba(232,176,75,.22)}}
+
+/* ── Letterboard: the plastic letter board in the lobby ──────────────── */
+.pill{border-radius:3px;background:#0e0e10;font-family:var(--mono);
+  font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;padding:4px 10px;
+  box-shadow:inset 0 1px 0 #1e1e22,inset 0 -1px 0 #08080a}
+.pill b{letter-spacing:.06em}
+.pill.warn{text-transform:none;letter-spacing:.02em;font-family:var(--sans);font-size:11.5px}
+
+/* ── Leader card: the one projected on the screen before the show ────── */
+.hello{border:1px solid var(--line);border-radius:3px;padding:52px 32px;
+  box-shadow:inset 0 0 0 1px var(--bg),inset 0 0 0 2px #191919;
+  background:radial-gradient(130% 90% at 50% -10%,#141416,#0a0a0b 68%)}
+.presents{font-family:var(--serif);font-size:10.5px;letter-spacing:.34em;
+  text-transform:uppercase;color:var(--amber-dim);margin-bottom:20px;text-indent:.34em}
+
+/* ── What the audience hands over: the torn-off half of the stub ─────── */
+.me{border-radius:3px;padding-right:23px;position:relative}
+.me::after{content:"";position:absolute;right:11px;top:7px;bottom:7px;
+  border-right:1px dashed #2e2e34}
+
+/* ── Replay: run this message again ───────────────────
+   Sits to the left of the stub and only appears on hover. A button permanently
+   attached to every message leaves the eye nowhere to rest down a whole column.
+   The width is fixed so appearing and disappearing never shifts the row, and
+   the stubs don't twitch as the mouse crosses them. */
+.mesg{align-self:flex-end;max-width:86%;display:flex;align-items:center;gap:9px}
+.mesg .me{align-self:auto;max-width:100%;min-width:0}
+.regen{flex:none;width:26px;height:26px;border-radius:3px;background:none;
+  border:1px solid transparent;color:var(--ink-3);cursor:pointer;
+  display:grid;place-items:center;opacity:0;
+  transition:opacity .18s,color .18s,border-color .18s}
+.mesg:hover .regen,.regen:focus-visible{opacity:1}
+.regen:hover{color:var(--amber);border-color:var(--line);background:#0e0e10}
+.regen svg{width:14px;height:14px;display:block;stroke:currentColor;stroke-width:2;
+  fill:none;stroke-linecap:round;stroke-linejoin:round}
+/* While re-running, it becomes a reel actually turning */
+.regen.spin{opacity:1;color:var(--amber);cursor:default}
+.regen.spin svg{animation:reel 1s linear infinite}
+@keyframes reel{to{transform:rotate(360deg)}}
+
+/* ── Dialogue slug line: the scene heading from a screenplay ─────────── */
+.them small{position:relative;padding-left:15px}
+.them small::before{content:"";position:absolute;left:0;top:6px;width:9px;height:1px;
+  background:var(--amber-dim)}
+
+/* ── Film running: the tool loop drawn as an actual strip of film ────── */
+.work{position:relative;background:#0c0c0e;border:1px solid var(--line);border-radius:3px;
+  padding:11px 24px;gap:0}
+.work::before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:3px;
+  background-image:
+    radial-gradient(circle at 6px 7.5px,var(--bg) 0 2.6px,transparent 2.9px),
+    radial-gradient(circle at calc(100% - 6px) 7.5px,var(--bg) 0 2.6px,transparent 2.9px),
+    linear-gradient(#141417,#141417),linear-gradient(#141417,#141417);
+  background-size:13px 15px,13px 15px,13px 100%,13px 100%;
+  background-position:left top,right top,left top,right top;
+  background-repeat:repeat-y,repeat-y,no-repeat,no-repeat}
+/* Changeover cue: the circle in the top right corner. While it flashes, this
+   reel is still running.
+   Attached to .live only -- the error rows are .work too, but they have already
+   stopped. */
+.work.live::after{content:"";position:absolute;top:9px;right:26px;width:9px;height:9px;
+  border-radius:50%;border:1.5px solid var(--amber);opacity:.7;
+  animation:cue 2s steps(1,end) infinite}
+@keyframes cue{0%,52%{opacity:.7}53%,100%{opacity:0}}
+/* Fallback: a film with no frames at all should not take up space */
+.work:empty{display:none}
+.work div{padding:3px 0;border-top:1px solid #131316}
+.work div:first-child{border-top:none}
+
+/* ── Programme: the path toward the goal ─────────────────────────────── */
+.eyebrow{font-size:10px;letter-spacing:.28em;text-transform:uppercase;
+  color:var(--ink-3);margin-bottom:11px;text-indent:.28em}
+/* The step number is a reel: the ring is the flange, the digit sits at the hub */
+.step .n{box-shadow:inset 0 0 0 1px var(--bg),inset 0 0 0 2px #202024}
+.step.now .n,.step.done .n{box-shadow:inset 0 0 0 1px rgba(10,10,11,.55)}
+
+/* ── Ticket stub: the tear line is genuinely perforated ──────────────── */
+.tk-top{border-bottom:none;padding-bottom:25px;
+  background-image:radial-gradient(circle at 50% 50%,var(--bg) 0 2px,transparent 2.3px);
+  background-size:9px 5px;background-position:center bottom;background-repeat:repeat-x}
+.tk-serial{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:#46443f;
+  margin-bottom:13px}
+.tk-foot{gap:14px}
+.admit{font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--ink-3);
+  border:1px solid var(--line);border-radius:2px;padding:3px 8px}
+.barcode{width:104px;height:21px;opacity:.55;
+  background-image:
+    repeating-linear-gradient(90deg,#54524c 0 1px,transparent 1px 3px),
+    repeating-linear-gradient(90deg,#54524c 0 2px,transparent 2px 7px),
+    repeating-linear-gradient(90deg,#54524c 0 1px,transparent 1px 6px)}
+
+/* Confidence is a light meter, not a solid bar */
+.conf .bar{width:82px;height:6px;border-radius:0;
+  -webkit-mask-image:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 6px);
+          mask-image:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 6px)}
+/* The bail moment is written as a timecode -- every time in a cinema is */
+.bail .at{letter-spacing:.06em}
+
+/* ── Changeover stubs: each one tearable ─────────────────────────────── */
+.chip{border-radius:3px;padding-left:19px;position:relative}
+.chip::before{content:"";position:absolute;left:7px;top:5px;bottom:5px;
+  border-left:1px dashed #2e2e34}
+.chip.keep::before{border-left-color:var(--amber-dim)}
+.chip:hover::before{border-left-color:var(--amber-dim)}
+
+/* ── Intermission: the title card between the last show and this one ─── */
+.resumed{display:flex;align-items:center;gap:13px;text-align:left;
+  font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;margin:28px 0 8px}
+.resumed::before,.resumed::after{content:"";flex:1;height:1px;background:var(--line)}
+.resumed b{color:var(--amber-dim);font-weight:400;letter-spacing:.24em}
+.resumed .linkish{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase}
+/* End-of-show card */
+.turn{display:flex;align-items:center;gap:13px;letter-spacing:.24em;margin:8px 0}
+.turn::before,.turn::after{content:"";flex:1;height:1px;background:#1c1c20}
+
+/* ── Projection log: a strip of film you can advance frame by frame ──── */
+.tracebar::before{content:"";width:14px;height:11px;border-radius:1px;flex:none;
+  background-image:
+    radial-gradient(circle at 2.5px 3px,var(--bg-1) 0 1px,transparent 1.3px),
+    radial-gradient(circle at 2.5px 8px,var(--bg-1) 0 1px,transparent 1.3px),
+    radial-gradient(circle at 11.5px 3px,var(--bg-1) 0 1px,transparent 1.3px),
+    radial-gradient(circle at 11.5px 8px,var(--bg-1) 0 1px,transparent 1.3px),
+    linear-gradient(var(--amber-dim),var(--amber-dim))}
+.trl{position:relative;padding:0 14px}
+.trl::before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:11px;
+  background-image:
+    radial-gradient(circle at 7px 7.5px,var(--bg) 0 2.6px,transparent 2.9px),
+    radial-gradient(circle at calc(100% - 7px) 7.5px,var(--bg) 0 2.6px,transparent 2.9px),
+    linear-gradient(#141417,#141417),linear-gradient(#141417,#141417);
+  background-size:14px 15px,14px 15px,14px 100%,14px 100%;
+  background-position:left top,right top,left top,right top;
+  background-repeat:repeat-y,repeat-y,no-repeat,no-repeat}
+.tre-n{color:#5a574f}
+
+/* ── Drop slot: where the reels get handed in ────────────────────────── */
+.drop::before{content:"";display:block;width:27px;height:27px;margin:0 auto 11px;
+  border-radius:50%;border:1px solid var(--line);
+  background-image:radial-gradient(circle at 50% 50%,var(--line) 0 3.5px,transparent 3.8px);
+  transition:border-color .2s}
+.drop:hover::before,.drop.over::before{border-color:var(--amber-dim)}
+
+/* ── Academy leader: centre circle with crosshairs ───────────────────── */
+.bigcode{position:relative;z-index:0}
+.bigcode::before{content:"";position:absolute;inset:0;border-radius:11px;z-index:-1;
+  background-image:
+    linear-gradient(90deg,transparent calc(50% - .5px),#17171b calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),
+    linear-gradient(180deg,transparent calc(50% - .5px),#17171b calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),
+    radial-gradient(circle at 50% 50%,transparent 0 39px,#17171b 39px 40px,transparent 40.4px)}
+
+/* ── Status dot: while running it is a changeover cue ring, not a disc ── */
+.dot.spin{background:transparent;border:1.5px solid var(--amber);width:8px;height:8px}
+
+/* The scrollbar trough gets perforations too */
+#stream::-webkit-scrollbar,#setup::-webkit-scrollbar,
+#goalview::-webkit-scrollbar,#traceview::-webkit-scrollbar{width:11px}
+#stream::-webkit-scrollbar-track,#setup::-webkit-scrollbar-track,
+#goalview::-webkit-scrollbar-track,#traceview::-webkit-scrollbar-track{
+  background-image:radial-gradient(circle at 50% 7px,#141417 0 2px,transparent 2.3px);
+  background-size:11px 15px}
+
+/* The .sec rule sits right under the tear line, and two lines together make a
+   dead band -- so the first section draws no rule of its own */
+.tk-body > .sec:first-child{margin-top:0;padding-top:0;border-top:none}
+
+/* The trace statistics are letterboard type as well */
+.tsum span{border-radius:3px;background:#0e0e10;font-family:var(--mono);
+  font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;padding:4px 10px;
+  box-shadow:inset 0 1px 0 #1e1e22,inset 0 -1px 0 #08080a}
+
+/* Tabs are the dowser switches in the projection booth: square corners,
+   recessed, same family as the letterboard */
+.gtabs,.langsw{border-radius:4px}
+.gtabs button,.langsw button{border-radius:2px;font-family:var(--mono);
+  letter-spacing:.1em;text-transform:uppercase;font-size:10.5px}
+.gtabs button{font-size:11px;padding:7px 15px}
+.gtabs button.on,.langsw button.on{box-shadow:inset 0 1px 0 #232329}
+
+/* The raw goal text is a screenplay page: leave a binding margin on the left */
+#gtext{background-image:linear-gradient(90deg,transparent 0 25px,#1a1a1f 25px 26px,transparent 26px);
+  padding-left:38px}
+
+.card .mark{padding-bottom:14px}
+.card .tag{margin-top:5px}
+
+/* The primary button is a ticket too, bitten out at both ends the way a ticket
+   check punches one.
+   The notches are painted as circles in the page background colour --
+   mask-composite is spelled differently by every browser, and the button always
+   sits on --bg, so covering is enough. */
+.btn{position:relative}
+.btn:not(.ghost)::before,.btn:not(.ghost)::after{content:"";position:absolute;top:50%;
+  width:11px;height:11px;border-radius:50%;background:var(--bg);transform:translateY(-50%)}
+.btn:not(.ghost)::before{left:-5.5px} .btn:not(.ghost)::after{right:-5.5px}
+
+/* "Deliberately outside your taste" is a stamped supplementary ticket:
+   a dashed border, not a generic notice bar */
+.exp{border-style:dashed}
+
+/* Once hung on the marquee it belongs to the marquee, rather than floating
+   over everything else */
+header .toolbar{position:static;margin-left:14px;flex:none}
+/* When space runs out, let the pills scroll sideways rather than wrapping the
+   text inside a button -- one wrap and the whole marquee gets taller */
+.settings,.langsw button{white-space:nowrap}
+/* On a narrow window the pills scroll themselves; they never encroach on the
+   toolbar */
+.pills{min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.pills::-webkit-scrollbar{display:none}
+
+/* Settings joins the letterboard family too */
+.settings{border-radius:4px;font-family:var(--mono);font-size:10.5px;
+  letter-spacing:.1em;text-transform:uppercase}
+
+@media (prefers-reduced-motion:reduce){
+  .bulbrail::after,.work.live::after,.bulb.on{animation:none}
+  .work.live::after{opacity:.7}
+}
+</style>
+<body>
+<div class="toolbar">
+  <button class="settings" id="settings">⚙ <span id="settingsLabel"></span></button>
+  <div class="langsw" id="langsw">
+    <button data-l="en">EN</button><button data-l="zh">中文</button>
+  </div>
+</div>
+
+<div id="setup"><div class="card" id="card"></div></div>
+
+<div id="goalview"><div class="card" id="goalcard"></div></div>
+
+<div id="traceview"><div class="card" id="tracecard"></div></div>
+
+<div id="chat">
+  <header>
+    <div class="mark">Marquee</div>
+    <div class="pills" id="pills"></div>
+    <span class="bulbrail"></span>
+  </header>
+  <div id="stream"><div class="inner" id="inner"></div></div>
+  <div class="composer"><div class="cwrap">
+    <div class="box">
+      <textarea id="q" rows="1"></textarea>
+      <button class="send" id="send" disabled>
+        <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+    </div>
+    <div class="hint" id="hint"></div>
+  </div></div>
+</div>
+
+<script>
+/* ── i18n. English by default; the choice is kept in localStorage ─────── */
+const I18N = {
+en: {
+  tagline: "Tonight's film, chosen for you",
+  next: "Continue", skip: "Skip for now", checking: "Checking…", goto: "Go to:",
+  hint: "Enter to send · Shift+Enter for a new line",
+  helloTitle: "What are we watching",
+  helloBody: "Tell me where you went and what's on your mind.<br>No need to make it tidy.",
+  placeholder: "Drove out to the coast alone this weekend, sat there all afternoon…",
+  placeholderFollow: "Not right? Just say so — something else, more obscure, too slow…",
+  pillPath: "Step", pillLibrary: "Library", pillLocal: "Local inference",
+  presents: "Marquee presents", programme: "The programme",
+  intermission: "Intermission", admit: "Admit one",
+  working: "thinking…",
+  settings: "Settings", backToChat: "Back to chat",
+  resumed: "Picked up where you left off. ", newChat: "Start fresh",
+  regen: "Run this one again", regenWipe: "Run this one again — everything after it is dropped",
+  againstTaste: "Deliberately against your taste — this one is an experiment",
+  calExpired: "Calendar access expired — reconnect",
+  calReauth: "Reconnecting… approve in the browser window",
+  firstTry: "First attempt: ", triedTools: "tool calls:", triedTurns: "turns:",
+  blockedSeen: "blocked as already seen:",
+  why: "Why this one", dislike: "What you might hate about it",
+  synopsis: "What it is", standout: "What stays with you", review: "How it's regarded",
+  bail: "You'll know before it ends", where: "Where to watch", imdb: "View on IMDb",
+  justwatch: "Every service", allWays: "All the ways to watch it, on TMDB",
+  step: "Advances your step", rewatch: "rewatch", confidence: "confidence",
+  confLow: " · not sure, so I picked a short one", attribution: "Streaming data by JustWatch",
+  chipSwap: "Something else", chipObscure: "Too mainstream", chipShort: "Too long",
+  chipLight: "Too heavy", chipKeep: "This one",
+  swapMsg: "Something else, please.", obscureMsg: "Too mainstream. I want something more obscure.",
+  shortMsg: "Too long. Something under 100 minutes.", lightMsg: "Too heavy. Something lighter.",
+  enjoy: "Enjoy the film",
+  ivOpen: "Before we start",
+  ivIntro: "Before I recommend anything, I want to understand one thing: what are you ultimately trying to get out of watching films?<br><br>Don't overthink it — just say something, I'll follow up.",
+  ivPlaceholder: "Whatever comes to mind — the blunter the better…",
+  ivDone: "Got it", ivDoneBody: "From now on every recommendation will move you a step along this path, and I'll tell you which step.<br><br>So — where did you go today, what's on your mind?",
+  pathDone: "done", pathHere: "← you are here", pathCriterion: "Done when:",
+
+  goalOpen: "Your goal — open to edit it",
+  goalTag: "Your goal. Yours to change.",
+  goalTabPath: "Path", goalTabText: "The text itself",
+  goalFilms: "films", goalSetHere: "Say I'm here now",
+  goalTension: "When this fights your taste", goalEvidence: "Why you're on this step",
+  goalRead: "This file is read into every single recommendation.",
+  goalHint: "Edit it however you like. The moment you save, the text is yours — Marquee stops regenerating it. Background re-assessment can still move which step you're on.",
+  goalOwned: "You've edited this by hand, so Marquee no longer rewrites it. The step markers in the text stay exactly as you left them, even when the current step moves.",
+  goalSave: "Save", goalSaved: "Saved. This text is yours now.",
+  goalRevert: "Back to the generated version", goalRevertSure: "Discard your edits?",
+  goalReverted: "Reverted to the generated version.",
+  goalReassess: "Re-read my recent films", goalReassessing: "Reading your recent films…",
+  goalMoved: "Moved you to step", goalUnchanged: "Not enough new evidence — same step.",
+  goalStepSet: "Now on step", goalRedo: "Interview me again",
+  goalNone: "No goal yet", goalNoneWhy: "A few questions, then a path with steps you can check off. It takes about a minute.",
+  goalStart: "Ask me now",
+  goalStepSuffix: "",
+
+  trTools: "tool calls", trOpen: "see how I got here",
+  trTag: "Everything I did to land on this film",
+  trTitle: "How I got here", trFor: "for",
+  trCalls: "calls", trBlocked: "blocked", trRetried: "restarted", trTook: "took",
+  trArgs: "asked", trResult: "came back", trCopy: "copy", trCopied: "copied",
+  trExpand: "Open all", trCollapse: "Close all", trEmpty: "Nothing was recorded for this one.",
+  trNote: "The amber rows aren't tool calls — that's the loop correcting itself: a pick blocked, a nudge to submit, a restart.",
+  goalCreated: "interviewed", goalEdited: "edited by hand", goalReassessed: "re-assessed",
+
+  s_model: "Local model", s_model_why: "Marquee runs entirely on your own machine. First, get the model server up.",
+  s_model_1: "Install the engine (once):", s_model_2: "Download an MLX model. <b>Qwen3.8-27B</b> or <b>gemma-4-26B-A4B</b> both work:",
+  s_model_2b: "Under 32 GB of RAM? Use a <span class='k'>4bit</span> build (~15 GB).",
+  s_model_3: "<b>In a separate terminal</b>, start the server and leave it running:",
+  s_model_4: "Paste the model directory below. First load takes a minute or two.",
+  s_model_field: "Model directory", s_model_down: "Confirm mlx_lm.server is still running in the other terminal",
+
+  s_tmdb: "Film data", s_tmdb_why: "Catalogue, synopses, and where each film is streaming. Free, about three minutes.",
+  s_tmdb_1: "Create a TMDB account (free, you'll need to click the verification email)",
+  s_tmdb_1b: "Open signup", s_tmdb_2: "Once signed in go to <span class='k'>Settings → API</span>",
+  s_tmdb_2b: "Open API settings", s_tmdb_3: "Click <span class='k'>Request an API Key</span>, choose <span class='k'>Developer</span>, accept the terms",
+  s_tmdb_4: "In the form: app name anything; app URL", s_tmdb_4b: "; purpose \"personal use\". Address and phone are not verified.",
+  s_tmdb_5: "After submitting you'll see two values — <b>API Key (v3)</b> and <b>API Read Access Token (v4)</b>",
+  s_tmdb_6: "<b>Copy either one.</b> Marquee detects which is which automatically.",
+  s_tmdb_field: "Paste either one",
+
+  s_imdb: "Your watch history",
+  s_imdb_why: "This sets the ceiling on quality. Without it Marquee doesn't know what you've seen or liked, and has to ask every time.",
+  s_imdb_note: "<b>IMDb has no public API</b> — the official route is AWS Data Exchange at roughly $150k a year. And since July 2026 Trakt requires a paid VIP subscription to create an API app, so that detour is closed too. So Marquee reads IMDb's own export file directly. No account, no authorisation, nothing that can be taken away by someone else's policy change.",
+  s_imdb_1: "Open your IMDb ratings and click <span class='k'>Export</span> (top right). IMDb emails you a CSV.",
+  s_imdb_1b: "Open IMDb ratings",
+  s_imdb_2: "Drop that CSV below. TV series and games are filtered out automatically.",
+  s_imdb_h1: "Films you've seen", s_imdb_h2: "Films you want to see",
+  s_imdb_wl_why: "Your watchlist is the strongest signal Marquee can get — films you chose yourself, none of them seen yet. Optional, but it changes the recommendations a lot.",
+  s_imdb_wl1: "Open your watchlist and click <span class='k'>Export</span> (under the ⋯ menu, top right)",
+  s_imdb_wl1b: "Open your IMDb watchlist",
+  s_imdb_wl2: "IMDb prepares the file on your Exports page — it takes a minute. Download it from there.",
+  s_imdb_wl2b: "Open IMDb Exports",
+  s_imdb_wl3: "Drop that CSV below. Dropping it in the wrong box is fine — Marquee reads the columns and sorts it out.",
+  s_imdb_wldrop: "Drop your watchlist CSV here",
+  s_imdb_wlok: "Added to your watchlist:", s_imdb_wlfilms: "films you want to see",
+  s_imdb_wlhave: "Already on your watchlist:", s_imdb_wrongbox: "That was your ratings file — imported it as films you've seen.",
+  s_imdb_wrongbox2: "That was your watchlist — added it to films you want to see.",
+  s_imdb_3: "<b>To stay current:</b> export again whenever you like and drop the file into this folder — Marquee picks it up on its own, no clicking required.",
+  s_imdb_drop: "Drop your IMDb ratings CSV here", s_imdb_drop2: "or click to choose a file",
+  s_imdb_ok: "Imported", s_imdb_films: "films", s_imdb_rated: "rated",
+  s_imdb_bad: "Couldn't read that file",
+
+  s_google: "What you've been up to", s_google_why: "Reads the last two weeks of your calendar, so a recommendation can land against the week you're actually having.",
+  s_google_note: "This step reads <b>your calendar and nothing else</b> — the authorisation Google shows you grants exactly one scope, <span class='k'>calendar.readonly</span>. Marquee does not touch Google Photos or Maps Timeline; neither still offers a usable API.",
+  s_google_1: "Open Google Cloud Console and create a project, any name", s_google_1b: "New project",
+  s_google_2: "Enable the calendar API: search <span class='k'>Google Calendar API</span> and click <span class='k'>Enable</span>",
+  s_google_2b: "Open that API", s_google_3: "Configure the <span class='k'>OAuth consent screen</span>: user type <span class='k'>External</span>, fill in an app name and your own email",
+  s_google_3b: "Open consent screen",
+  s_google_4: "<b class='warn'>Critical:</b> on the <span class='k'>Audience</span> page, find <span class='k'>Test users</span>, click <span class='k'>+ Add users</span> and enter the Gmail address you'll authorise with. Skip this and Google refuses with <span class='k'>403: access_denied</span>.",
+  s_google_4b: "Open Audience → Test users",
+  s_google_5: "Go to <span class='k'>Credentials → Create credentials → OAuth client ID</span>", s_google_5b: "Open credentials",
+  s_google_6: "Application type must be <span class='k'>Desktop app</span>", s_google_6b: "Choosing \"Web application\" will break the callback",
+  s_google_7: "Click the download icon, then drop the JSON file below.",
+  s_google_8: "That's the last thing you have to do by hand. Marquee installs the Google client libraries and opens the authorisation page by itself — all that's left is clicking <b>Allow</b>.",
+  s_google_drop: "Drop the OAuth client JSON here", s_google_drop2: "or click to choose a file",
+  v_gdeps: "Installing the Google client libraries…",
+
+  f_cid: "Client ID", f_secret: "Client Secret",
+  v_empty: "Nothing entered yet",
+  v_tmdb: "Verifying with TMDB…",
+  v_code: "Enter the code above at", v_code2: "and this page will continue on its own",
+  v_gauth: "Browser opened. This continues automatically once you approve.",
+  v_gfail: "Authorisation didn't complete, and Google gave no reason.",
+  v_gfail_hint: "Google returns <span class='k'>access_denied</span> for several different things. In rough order of likelihood: the Google account you signed in with isn't under <span class='k'>Test users</span>; you picked a different account than the one you added; the Audience page you added it on belongs to a different Cloud project than the client JSON; or you pressed Cancel on the consent screen.",
+  v_gfail_link: "Open Audience → Test users",
+  v_gok: "Credentials ready — click Continue to authorise", v_gbad: "That JSON isn't valid: ",
+  v_done_tmdb: "Already verified and saved. Continue, or paste a new token to replace it.",
+  v_done_imdb: "Already imported —", v_done_imdb2: "in your library. Drop a newer export to update it.",
+  v_done_creds: "Client JSON already saved.", v_done_google: "Calendar already authorised.",
+  v_verifying: "Verifying…", noteRejected: "What was wrong? This goes into feedback.md and rides along with every future recommendation.",
+  noted: "Noted",
+  c_connected: "Connected", c_no_server: "mlx_lm.server is not running",
+  c_no_path: "No model path set", c_bad_path: "That path doesn't exist",
+  c_empty: "Nothing entered yet",
+  c_ok_v4: "Verified (detected: v4 Read Access Token)",
+  c_ok_v3: "Verified (detected: v3 API Key)",
+  c_invalid: "TMDB says this key is invalid. Check you copied the whole string, no spaces.",
+  c_unreachable: "Couldn't reach the service",
+  c_both_required: "Both fields are required",
+  c_ok: "Verified",
+  c_goal_empty: "There's nothing left in the file",
+  c_no_goal: "No goal set yet", c_bad_step: "No such step",
+  c_regen_stale: "That message is no longer part of this conversation — nothing to run again.",
+},
+zh: {
+  tagline: "今晚为你点亮一部电影",
+  next: "继续", skip: "暂时跳过", checking: "检查中…", goto: "跳到：",
+  hint: "Enter 发送 · Shift+Enter 换行",
+  helloTitle: "今晚放什么",
+  helloBody: "说说你去了哪儿、在想什么。<br>不用组织语言，越随意越好。",
+  placeholder: "这周末一个人开车去了海边，坐了一下午…",
+  placeholderFollow: "不满意就直接说 —— 换一部、更冷门、太慢了…",
+  pillPath: "路径 第", pillLibrary: "片库", pillLocal: "本地推理",
+  presents: "MARQUEE 呈现", programme: "节目单",
+  intermission: "中场休息", admit: "凭票入场",
+  working: "调研中…",
+  settings: "设置", backToChat: "回到对话",
+  resumed: "接着上次继续。", newChat: "开始新对话",
+  regen: "这一句重放一遍", regenWipe: "这一句重放一遍 —— 它后面的都会作废",
+  againstTaste: "这次是故意推你口味之外的 —— 一次试探，不是推错",
+  calExpired: "日历授权过期了 —— 点这里重新授权",
+  calReauth: "正在重新授权…浏览器里点允许",
+  firstTry: "第一次尝试：", triedTools: "工具调用", triedTurns: "轮次",
+  blockedSeen: "因看过被挡",
+  why: "为什么是这部", dislike: "你可能会讨厌的地方",
+  synopsis: "讲的是什么", standout: "最让人记住的地方", review: "评论界怎么看",
+  bail: "不用看完才知道", where: "在哪看", imdb: "查看详情",
+  justwatch: "所有平台", allWays: "在 TMDB 上看全部可看渠道",
+  step: "它推进你的第", rewatch: "重看", confidence: "把握",
+  confLow: " · 不确定，所以挑了部短的", attribution: "流媒体归属数据由 JustWatch 提供",
+  chipSwap: "换一部", chipObscure: "更冷门", chipShort: "短一点",
+  chipLight: "轻松点", chipKeep: "就它了",
+  swapMsg: "换一部。", obscureMsg: "太主流了，想要更冷门的。",
+  shortMsg: "太长了，想要 100 分钟以内的。", lightMsg: "太沉重了，想要轻松一点的。",
+  enjoy: "祝观影愉快",
+  ivOpen: "开始之前",
+  ivIntro: "在给你推片之前，我想先弄清楚一件事：你看电影，最终是想达到什么？<br><br>不用想得太正式 —— 随便说，我会追问。",
+  ivPlaceholder: "随便说，越实话越好…",
+  ivDone: "好了", ivDoneBody: "以后每次推荐我都会往这个方向推一步，并且告诉你它推进了哪一步。<br><br>现在说说，今天去了哪儿、在想什么？",
+  pathDone: "完成", pathHere: "← 现在在这", pathCriterion: "算完成：",
+
+  goalOpen: "你的目标 —— 点开可以改",
+  goalTag: "这份目标是你的，随时可以改",
+  goalTabPath: "路径", goalTabText: "正文",
+  goalFilms: "部", goalSetHere: "我现在在这一步",
+  goalTension: "什么时候要故意违反你的口味", goalEvidence: "凭什么判断你在这一步",
+  goalRead: "这个文件会被读进每一次推荐。",
+  goalHint: "随便改。保存那一刻起这份文本就归你，Marquee 不再重新生成；后台重估仍会调整你在第几步。",
+  goalOwned: "你手改过，所以 Marquee 不再重写这份正文。正文里的步骤标记也保持你写的样子，哪怕当前步挪了也不会动它。",
+  goalSave: "保存", goalSaved: "已保存。这份文本从此归你。",
+  goalRevert: "退回程序生成的版本", goalRevertSure: "确定丢掉你改的？",
+  goalReverted: "已退回程序生成的版本。",
+  goalReassess: "重看我最近看的片", goalReassessing: "正在看你最近看的片…",
+  goalMoved: "挪到了第", goalUnchanged: "新记录不够，维持原判，还在同一步。",
+  goalStepSet: "当前位置改到第", goalRedo: "重新访谈一次",
+  goalNone: "还没有目标", goalNoneWhy: "几个问题，然后给你一条能一步步核对的路径。大约一分钟。",
+  goalStart: "现在就问我",
+  goalStepSuffix: " 步",
+
+  trTools: "次调用", trOpen: "看我是怎么找到它的",
+  trTag: "为了这一部，我做过的每一步",
+  trTitle: "全过程", trFor: "为了",
+  trCalls: "次调用", trBlocked: "被挡", trRetried: "重来", trTook: "共用时",
+  trArgs: "我问的", trResult: "拿回来的", trCopy: "复制", trCopied: "已复制",
+  trExpand: "全部展开", trCollapse: "全部收起", trEmpty: "这一次没有记录下过程。",
+  trNote: "橙色那几行不是工具调用，是循环在自我纠正：某部片被挡下、催它交卷、或者整轮推倒重来。",
+  goalCreated: "访谈于", goalEdited: "手改于", goalReassessed: "重估于",
+
+  s_model: "本地模型", s_model_why: "Marquee 全程在你自己的机器上推理。先把模型服务跑起来。",
+  s_model_1: "装推理引擎（只需一次）：", s_model_2: "下一个 MLX 格式的模型。<b>Qwen3.8-27B</b> 或 <b>gemma-4-26B-A4B</b> 都可以：",
+  s_model_2b: "内存小于 32 GB 就用 <span class='k'>4bit</span> 版（约 15 GB）。",
+  s_model_3: "<b>另开一个终端</b>把服务跑起来，之后一直留着别关：",
+  s_model_4: "把模型目录填到下面，首次加载要一两分钟。",
+  s_model_field: "模型目录", s_model_down: "确认另一个终端里 mlx_lm.server 还开着",
+
+  s_tmdb: "电影数据", s_tmdb_why: "片库、简介、以及每部片在哪个流媒体能看。免费，大约三分钟。",
+  s_tmdb_1: "注册一个 TMDB 账号（免费，需要点邮件里的验证链接）",
+  s_tmdb_1b: "打开注册页", s_tmdb_2: "登录后进 <span class='k'>设置 → API</span>",
+  s_tmdb_2b: "直接打开 API 设置", s_tmdb_3: "点 <span class='k'>申请 API 密钥</span>，类型选 <span class='k'>Developer</span>，勾同意条款",
+  s_tmdb_4: "表单里：应用名称随便填；应用网址填", s_tmdb_4b: "；用途写 personal use。地址电话随便填，TMDB 不会验证",
+  s_tmdb_5: "提交后页面上会出现两个值 —— <b>API 密钥 (v3)</b> 和 <b>API 读取访问令牌 (v4)</b>",
+  s_tmdb_6: "<b>随便复制哪一个都行</b>，Marquee 会自动识别是哪种。",
+  s_tmdb_field: "粘贴任意一个",
+
+  s_imdb: "你的观影记录",
+  s_imdb_why: "这一步决定推荐质量。没有它，Marquee 不知道你看过什么、喜欢什么，只能每次现问。",
+  s_imdb_note: "<b>IMDb 没有公开 API</b> —— 官方通道走 AWS Data Exchange，约 15 万美元一年。而 2026 年 7 月起 Trakt 建 API 应用需要付费 VIP，绕道那条路也堵了。所以 Marquee 直接读 IMDb 自己的导出文件：不需要账号、不需要授权，也不会因为别人改政策而失效。",
+  s_imdb_1: "打开你的 IMDb 评分页，点右上角 <span class='k'>Export</span>。IMDb 会把 CSV 发到你邮箱。",
+  s_imdb_1b: "打开 IMDb 评分页",
+  s_imdb_2: "把那个 CSV 拖到下面。剧集和游戏会自动过滤掉。",
+  s_imdb_h1: "看过的片", s_imdb_h2: "想看的片",
+  s_imdb_wl_why: "「想看」清单是 Marquee 能拿到的最强信号 —— 你亲自挑过、但一部都还没看。可选，但配上之后推荐会很不一样。",
+  s_imdb_wl1: "打开你的想看清单，点右上角 <span class='k'>⋯</span> 里的 <span class='k'>Export</span>",
+  s_imdb_wl1b: "打开我的 IMDb 想看清单",
+  s_imdb_wl2: "IMDb 会在 Exports 页面上生成文件，要等一小会儿，好了在那儿下载。",
+  s_imdb_wl2b: "打开 IMDb Exports 页",
+  s_imdb_wl3: "把那个 CSV 拖到下面。拖错框也没关系 —— Marquee 看列名自己分辨。",
+  s_imdb_wldrop: "把想看清单 CSV 拖到这里",
+  s_imdb_wlok: "已加入想看清单：", s_imdb_wlfilms: "部",
+  s_imdb_wlhave: "想看清单里已有：", s_imdb_wrongbox: "这是评分文件 —— 已按「看过的片」导入。",
+  s_imdb_wrongbox2: "这是想看清单 —— 已加进「想看的片」。",
+  s_imdb_3: "<b>以后保持更新：</b>随时重新导出，把文件扔进这个目录即可 —— Marquee 会自己吃掉，不用点任何按钮。",
+  s_imdb_drop: "把 IMDb 评分 CSV 拖到这里", s_imdb_drop2: "或点击选择文件",
+  s_imdb_ok: "已导入", s_imdb_films: "部", s_imdb_rated: "条评分",
+  s_imdb_bad: "读不了这个文件",
+
+  s_google: "最近做了什么", s_google_why: "读你这两周的日程，知道你最近在忙什么 —— 推荐才能贴着你当下的状态走。",
+  s_google_note: "这一步<b>只读日历</b>，别的都不碰 —— 授权页面上 Google 会告诉你，申请的权限只有 <span class='k'>calendar.readonly</span> 一条。不读 Google 相册，也不读地图时间轴，这两个都已经没有可用的 API 了。",
+  s_google_1: "打开 Google Cloud Console，新建一个项目，名字随便", s_google_1b: "新建项目",
+  s_google_2: "启用日历接口：搜索 <span class='k'>Google Calendar API</span> 然后点 <span class='k'>启用</span>",
+  s_google_2b: "直接打开该接口页", s_google_3: "配置 <span class='k'>OAuth 同意屏幕</span>：用户类型选 <span class='k'>外部</span>，填个应用名和你自己的邮箱",
+  s_google_3b: "打开同意屏幕",
+  s_google_4: "<b class='warn'>关键一步：</b>在 <span class='k'>受众群体</span>（Audience）页面找到 <span class='k'>测试用户</span>，点 <span class='k'>+ 添加用户</span>，填你待会儿要用来授权的那个 Gmail。不加的话 Google 会直接拒绝，报 <span class='k'>403: access_denied</span>。",
+  s_google_4b: "打开受众群体 → 测试用户",
+  s_google_5: "进 <span class='k'>凭据 → 创建凭据 → OAuth 客户端 ID</span>", s_google_5b: "打开凭据页",
+  s_google_6: "应用类型必须选 <span class='k'>桌面应用</span>", s_google_6b: "选成「Web 应用」的话回调会失败",
+  s_google_7: "创建完点右侧下载图标，拿到一个 JSON 文件，拖到下面。",
+  s_google_8: "手动的部分到此为止。拖完之后 Marquee 会自己装好 Google 客户端依赖、自动弹出授权页面，你只需要点<b>允许</b>。",
+  s_google_drop: "把 OAuth 客户端 JSON 拖到这里", s_google_drop2: "或点击选择文件",
+  v_gdeps: "正在装 Google 客户端依赖…",
+
+  f_cid: "Client ID", f_secret: "Client Secret",
+  v_empty: "还没填",
+  v_tmdb: "正在向 TMDB 验证…",
+  v_code: "在", v_code2: "输入上面这个码，这里会自动继续",
+  v_gauth: "浏览器已打开，完成授权后这里自动继续…",
+  v_gfail: "授权没完成，而且没返回原因。",
+  v_gfail_hint: "<span class='k'>access_denied</span> 对应好几种不同的情况，按可能性排：授权时登录的账号不在 <span class='k'>测试用户</span> 里；选错了账号（加进名单的是另一个）；添加测试用户的那个页面属于另一个 Cloud 项目，跟客户端 JSON 对不上；或者你在同意页点了取消。",
+  v_gfail_link: "打开受众群体 → 测试用户",
+  v_gok: "凭据已就绪，点「继续」开始授权", v_gbad: "这个 JSON 不对：",
+  v_done_tmdb: "已验证并保存。直接点「继续」，或粘贴新的覆盖。",
+  v_done_imdb: "已导入 —— 片库现有", v_done_imdb2: "部。想更新就再拖一份新导出进来。",
+  v_done_creds: "客户端 JSON 已保存。", v_done_google: "日历已授权。",
+  v_verifying: "正在验证…", noteRejected: "哪里不对？会写进 feedback.md，以后每次推荐都带上。",
+  noted: "已记下",
+  c_connected: "已连接", c_no_server: "mlx_lm.server 未运行",
+  c_no_path: "未设置模型路径", c_bad_path: "路径不存在",
+  c_empty: "还没填",
+  c_ok_v4: "验证通过（识别为 v4 Read Access Token）",
+  c_ok_v3: "验证通过（识别为 v3 API Key）",
+  c_invalid: "TMDB 说这个 key 无效。确认整段都复制上了，前后没有空格。",
+  c_unreachable: "连不上该服务",
+  c_both_required: "两项都要填",
+  c_ok: "验证通过",
+  c_goal_empty: "正文是空的，没法保存",
+  c_no_goal: "还没有目标", c_bad_step: "没有这一步",
+  c_regen_stale: "这条已经不在当前会话里了，没法重放。",
+}};
+
+let LANG = (() => { try { return localStorage.getItem("marquee.lang") || "en"; }
+                    catch (e) { return "en"; } })();
+const T = k => (I18N[LANG] && I18N[LANG][k]) ?? I18N.en[k] ?? k;
+// The backend returns status codes only; the wording is translated here per
+// language. An unrecognized code is shown as-is.
+const TC = c => (c && (I18N[LANG]['c_'+c] ?? I18N.en['c_'+c])) || c || '';
+/** The copy button's label lives in ::after, where T() is unreachable. Push it
+ *  down as a theme variable instead. */
+function copyLabels(){
+  const r = document.documentElement.style;
+  r.setProperty('--copy-label', JSON.stringify(T('trCopy')));
+  r.setProperty('--copied-label', JSON.stringify(T('trCopied')));
+}
+
+function setLang(l){
+  LANG = l;
+  try { localStorage.setItem("marquee.lang", l); } catch(e){}
+  document.documentElement.lang = l;
+  copyLabels();
+  $$('#langsw button').forEach(b => b.classList.toggle('on', b.dataset.l === l));
+  render();
+}
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const api = (u, o) => fetch(u, o).then(r => r.json());
+const post = (u, b) => fetch(u, {method:'POST', headers:{'Content-Type':'application/json'},
+  body: JSON.stringify(b)}).then(r => r.json());
+const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+</script>
+<script>
+let S = {}, step = 0, reach = 0, STEPS = [], MODE = 'chat', IV = [];
+// The session id lives in the browser and the conversation itself lives on the
+// server. Both are needed for a refresh to reconnect.
+let SID = null;
+try { SID = localStorage.getItem('marquee.sid') || null } catch(e) {}
+function setSID(id){
+  if(!id || id === SID) return;
+  SID = id;
+  try { localStorage.setItem('marquee.sid', id) } catch(e) {}
+}
+function clearSID(){
+  SID = null;
+  try { localStorage.removeItem('marquee.sid') } catch(e) {}
+}
+let CHATTED = false;        // has chat been entered? decides whether leaving
+                            // settings returns to the conversation or starts one
+const VALS = {};   // values already entered, keyed by input id, so going back
+                   // and re-rendering can restore them
+
+function buildSteps(){
+  const code = t => `<span class="copy" data-c="${t.replace(/"/g,'&quot;')}">${esc(t)}</span>`;
+  const open = (href, label) => `<br><a class="open" href="${href}" target="_blank">${T(label)}</a>`;
+  STEPS = [
+  {key:'model', req:true, title:'s_model', why:'s_model_why',
+   render(){return `
+    <ol class="guide">
+      <li>${T('s_model_1')} ${code('uv tool install mlx-lm')}</li>
+      <li>${T('s_model_2')}
+        ${code('hf download lmstudio-community/Qwen3.8-27B-MLX-8bit --local-dir ~/models/Qwen3.8-27B')}
+        <br><span style="font-size:12.5px;color:var(--ink-3)">${T('s_model_2b')}</span></li>
+      <li>${T('s_model_3')}
+        ${code('mlx_lm.server --model ~/models/Qwen3.8-27B --port 8080 --prompt-cache-size 4')}</li>
+      <li>${T('s_model_4')}</li>
+    </ol>
+    <div class="field"><label>${T('s_model_field')}</label>
+      <input type="text" id="f_model" placeholder="/Users/you/models/…" value="${S.model_path||''}"></div>
+    <div class="vfy" id="v_model"><span class="dot"></span>${T('checking')}</div>`},
+   mount(){ probe() },
+   async next(){
+     await post('/api/config', {MARQUEE_MODEL: $('#f_model').value.trim()});
+     const ok = await probe();
+     if(!ok) vfy('#v_model', false, TC(S.steps.model.code) + '　—　' + T('s_model_down'));
+     return ok }},
+
+  {key:'tmdb', req:true, title:'s_tmdb', why:'s_tmdb_why',
+   render(){return `
+    <ol class="guide">
+      <li>${T('s_tmdb_1')}${open('https://www.themoviedb.org/signup','s_tmdb_1b')}</li>
+      <li>${T('s_tmdb_2')}${open('https://www.themoviedb.org/settings/api','s_tmdb_2b')}</li>
+      <li>${T('s_tmdb_3')}</li>
+      <li>${T('s_tmdb_4')} ${code('http://localhost')}${T('s_tmdb_4b')}</li>
+      <li>${T('s_tmdb_5')}</li>
+      <li>${T('s_tmdb_6')}</li>
+    </ol>
+    <div class="field"><label>${T('s_tmdb_field')}</label>
+      <input type="password" id="f_tmdb" placeholder="eyJhbGciOi…"></div>
+    <div class="vfy" id="v_tmdb"></div>`},
+   mount(){ if(S.steps.tmdb.done) vfy('#v_tmdb', true, T('v_done_tmdb')) },
+   async next(){
+     const v = $('#f_tmdb').value.trim();
+     if(!v){ if(S.steps.tmdb.done) return true;      // already verified and written
+                                                     // to .env; no need to re-enter
+             vfy('#v_tmdb', false, T('v_empty')); return false }
+     vfy('#v_tmdb', null, T('v_tmdb'));
+     const r = await post('/api/verify/tmdb', {token:v});
+     vfy('#v_tmdb', r.ok, TC(r.code)); return r.ok }},
+
+  {key:'imdb', req:false, title:'s_imdb', why:'s_imdb_why',
+   render(){return `
+    <div class="note warn">${T('s_imdb_note')}</div>
+    <h3 class="sub">${T('s_imdb_h1')}</h3>
+    <ol class="guide">
+      <li>${T('s_imdb_1')}${open('https://www.imdb.com/list/ratings','s_imdb_1b')}</li>
+      <li>${T('s_imdb_2')}</li>
+      <li>${T('s_imdb_3')}<div id="dropdir" style="margin-top:8px"></div></li>
+    </ol>
+    <div class="drop" id="idrop">${T('s_imdb_drop')}<br>
+      <span style="font-size:12px">${T('s_imdb_drop2')}</span></div>
+    <div class="vfy" id="v_imdb"></div>
+
+    <h3 class="sub">${T('s_imdb_h2')}</h3>
+    <div class="why" style="margin:0 0 14px">${T('s_imdb_wl_why')}</div>
+    <ol class="guide">
+      <li>${T('s_imdb_wl1')}${open('https://www.imdb.com/list/watchlist','s_imdb_wl1b')}</li>
+      <li>${T('s_imdb_wl2')}${open('https://www.imdb.com/exports/','s_imdb_wl2b')}</li>
+      <li>${T('s_imdb_wl3')}</li>
+    </ol>
+    <div class="drop" id="wldrop">${T('s_imdb_wldrop')}<br>
+      <span style="font-size:12px">${T('s_imdb_drop2')}</span></div>
+    <div class="vfy" id="v_wl"></div>`},
+   mount(){
+     if(S.steps.imdb.done){
+       $('#idrop').textContent = '✓';
+       vfy('#v_imdb', true, `${T('v_done_imdb')} ${S.library} ${T('v_done_imdb2')}`); }
+     if(S.watchlist){
+       $('#wldrop').textContent = '✓';
+       vfy('#v_wl', true, `${T('s_imdb_wlhave')} ${S.watchlist} ${T('s_imdb_wlfilms')}`); }
+     api('/api/imdb/dropdir').then(d => {
+       $('#dropdir').innerHTML = `<span class="copy" data-c="${d.dir}">${esc(d.dir)}</span>`;
+       $('#dropdir .copy').onclick = e => {
+         navigator.clipboard.writeText(d.dir);
+         e.target.classList.add('done');
+         setTimeout(() => e.target.classList.remove('done'), 1600); };
+     });
+     // Dropping a file in the wrong box should not punish anyone -- the server
+     // tells them apart by column names and reports into whichever box it
+     // actually belongs to
+     const up = async (txt, box) => {
+       const sel = box === 'wl' ? '#v_wl' : '#v_imdb';
+       vfy(sel, null, T('v_verifying'));
+       const r = await fetch('/api/imdb/import', {method:'POST', body:txt})
+         .then(r => r.json());
+       if(!r.ok){ vfy(sel, false, T('s_imdb_bad') + (r.warnings||[]).join('; ')); return }
+       const wl = r.kind === 'watchlist';
+       const real = wl ? '#v_wl' : '#v_imdb';
+       if(real !== sel) vfy(sel, true, T(wl ? 's_imdb_wrongbox2' : 's_imdb_wrongbox'));
+       $(wl ? '#wldrop' : '#idrop').textContent = '✓';
+       if(!wl) this._done = true;
+       const msg = wl
+         ? `${T('s_imdb_wlok')} ${r.imported} ${T('s_imdb_wlfilms')}`
+         : `${T('s_imdb_ok')} ${r.imported} ${T('s_imdb_films')} · ${r.rated} ${T('s_imdb_rated')}`;
+       vfy(real, true, msg + ((r.warnings||[]).length ? '　' + r.warnings.join('；') : ''));
+     };
+     const wire = (id, box) => {
+       const d = $(id); if(!d) return;
+       d.ondragover = e => { e.preventDefault(); d.classList.add('over') };
+       d.ondragleave = () => d.classList.remove('over');
+       d.ondrop = async e => { e.preventDefault(); d.classList.remove('over');
+         up(await e.dataTransfer.files[0].text(), box) };
+       d.onclick = () => { const i = document.createElement('input'); i.type='file'; i.accept='.csv';
+         i.onchange = async () => up(await i.files[0].text(), box); i.click() };
+     };
+     wire('#idrop', 'watched'); wire('#wldrop', 'wl'); },
+   async next(){ return !!this._done || S.steps.imdb.done }},
+
+  {key:'google', req:false, title:'s_google', why:'s_google_why',
+   render(){return `
+    <div class="note">${T('s_google_note')}</div>
+    <ol class="guide" style="margin-top:18px">
+      <li>${T('s_google_1')}${open('https://console.cloud.google.com/projectcreate','s_google_1b')}</li>
+      <li>${T('s_google_2')}${open('https://console.cloud.google.com/apis/library/calendar-json.googleapis.com','s_google_2b')}</li>
+      <li>${T('s_google_3')}${open('https://console.cloud.google.com/apis/credentials/consent','s_google_3b')}</li>
+      <li>${T('s_google_4')}${open('https://console.cloud.google.com/auth/audience','s_google_4b')}</li>
+      <li>${T('s_google_5')}${open('https://console.cloud.google.com/apis/credentials','s_google_5b')}</li>
+      <li>${T('s_google_6')}<br><span class="warn" style="font-size:12.5px">${T('s_google_6b')}</span></li>
+      <li>${T('s_google_7')}</li>
+      <li>${T('s_google_8')}</li>
+    </ol>
+    <div class="drop" id="drop">${T('s_google_drop')}<br>
+      <span style="font-size:12px">${T('s_google_drop2')}</span></div>
+    <div class="vfy" id="v_google"></div>`},
+   mount(){
+     const d = $('#drop');
+     if(S.steps.google.done){ d.textContent = '✓'; vfy('#v_google', true, T('v_done_google')); }
+     else if(S.steps.google.configured){ d.textContent = '✓'; vfy('#v_google', true, T('v_done_creds')); }
+     const up = async txt => {
+       const r = await fetch('/api/upload/google-credentials', {method:'POST', body:txt})
+         .then(r => r.json());
+       if(r.error){ vfy('#v_google', false, T('v_gbad') + esc(r.error)); return }
+       d.textContent = '✓';
+       await runAuth();          // install dependencies, then authorize, all in one go
+     };
+     d.ondragover = e => { e.preventDefault(); d.classList.add('over') };
+     d.ondragleave = () => d.classList.remove('over');
+     d.ondrop = async e => { e.preventDefault(); d.classList.remove('over');
+       up(await e.dataTransfer.files[0].text()) };
+     d.onclick = () => { const i = document.createElement('input'); i.type='file'; i.accept='.json';
+       i.onchange = async () => up(await i.files[0].text()); i.click() } },
+   async next(){
+     if(S.steps.google.done) return true;            // already authorized; don't open
+                                                     // another browser window
+     return runAuth() }},
+  ];
+}
+
+async function probe(){
+  S = await api('/api/status');
+  const el = $('#v_model'); if(!el) return S.steps.model.done;
+  const d = S.steps.model;
+  el.className = 'vfy' + (d.done ? ' ok' : ' bad');
+  el.innerHTML = `<span class="dot ${d.done?'ok':'bad'}"></span>${TC(d.code)}`;
+  return d.done }
+
+const STAGE = {deps: 'v_gdeps', auth: 'v_gauth'};
+
+/** The stage wording is entirely the server's call. With no stage available,
+ *  say "checking" -- installing dependencies is the stage with side effects, and
+ *  defaulting to it would be the most misleading way to guess wrong. */
+function stageMsg(stage){ return T(STAGE[stage] || 'checking'); }
+
+function waitJob(name, sel){ return new Promise(res => {
+  let last = null;
+  const t = setInterval(async () => { const j = await api('/api/job/' + name);
+    if(sel && j.stage && j.stage !== last && STAGE[j.stage]){   // show progress rather
+                                                                // than making them wait blind
+      last = j.stage; vfy(sel, null, stageMsg(j.stage)); }
+    if(j.status === 'ok' || j.status === 'error'){ clearInterval(t); res(j) } }, 1200) }) }
+
+/** On an authorization failure, lead with the real exception. The "you forgot to
+ *  add a test user" line is only a guess, so it is appended only when the error
+ *  really is access_denied -- guessing anywhere else just sends people the wrong
+ *  way. */
+function authErr(j){
+  const raw = (j.error || '').trim();
+  if(!raw) return T('v_gfail');
+  const guess = /access_denied|\baccess denied\b/i.test(raw)
+    ? `<br><span class="dim">${T('v_gfail_hint')}</span>`
+      + `<br><a class="open" href="https://console.cloud.google.com/auth/audience"`
+      + ` target="_blank">${T('v_gfail_link')}</a>` : '';
+  return `<span class="err">${esc(raw)}</span>${guess}`;
+}
+
+function vfy(sel, state, msg){
+  const el = $(sel); if(!el) return;
+  el.className = 'vfy' + (state === true ? ' ok' : state === false ? ' bad' : '');
+  el.innerHTML = `<span class="dot ${state===true?'ok':state===false?'bad':'spin'}"></span>${msg}`;
+}
+
+/** Install dependencies, then open a browser to authorize. Fires automatically
+ *  after an upload, and "continue" takes the same path -- the server side is
+ *  idempotent, so this never opens a second authorization window. */
+async function runAuth(){
+  const r = await post('/api/auth/google/start', {});
+  if(r.error){ vfy('#v_google', false, `<span class="err">${esc(r.error)}</span>`); return false }
+  vfy('#v_google', null, stageMsg(r.stage));
+  const j = await waitJob('google', '#v_google');
+  if(j.status === 'ok'){ S = await api('/api/status'); vfy('#v_google', true, T('v_done_google')); }
+  else vfy('#v_google', false, authErr(j));
+  return j.status === 'ok';
+}
+
+function drawStep(){
+  const s = STEPS[step];
+  $('#card').innerHTML = `
+    <div class="mark">Marquee<span class="bulbrail"></span></div><div class="tag">${T('tagline')}</div>
+    <div class="bulbs">${STEPS.map((s2,i) =>
+      `<span class="bulb ${i<step?'done':i===step?'on':i<=reach?'seen':''}"${
+        i!==step && i<=reach ? ` data-i="${i}" title="${T('goto')} ${esc(T(s2.title))}"` : ''
+      }></span>`).join('')}</div>
+    <h2>${T(s.title)}</h2><div class="why">${T(s.why)}</div>
+    ${s.render()}
+    <div class="row">
+      ${CHATTED ? `<button class="skip" id="back">← ${T('backToChat')}</button>` : ''}
+      ${s.req ? '' : `<button class="skip" id="sk">${T('skip')}</button>`}
+      <button class="btn" id="go">${T('next')}</button>
+    </div>`;
+  s.mount?.();
+  // Restore entered values when going back -- otherwise re-rendering produces
+  // empty boxes and "continue" fails verification straight away
+  $('#card').querySelectorAll('input').forEach(el => {
+    if(el.id in VALS) el.value = VALS[el.id];
+    el.oninput = () => VALS[el.id] = el.value; });
+  $('#card').querySelectorAll('.bulb[data-i]').forEach(el =>
+    el.onclick = async () => {
+      step = +el.dataset.i;
+      S = await api('/api/status');    // completed steps must reflect the server's
+                                       // actual state
+      drawStep(); });
+  $('#card').querySelectorAll('.copy').forEach(el => el.onclick = () => {
+    navigator.clipboard.writeText(el.dataset.c);
+    el.classList.add('done'); setTimeout(() => el.classList.remove('done'), 1600); });
+  $('#go').onclick = async () => { const b = $('#go'); b.disabled = true; b.textContent = '…';
+    const ok = await s.next(); b.disabled = false; b.textContent = T('next');
+    if(ok) advance(); };
+  const sk = $('#sk'); if(sk) sk.onclick = advance;
+  const bk = $('#back'); if(bk) bk.onclick = backToChat;
+}
+
+function advance(){ step++; reach = Math.max(reach, step);   // furthest step reached, so
+                                                             // going back can jump forward again
+  if(step < STEPS.length){ drawStep(); return }
+  step = STEPS.length - 1;                 // stop at the last step, don't run past it
+  CHATTED ? backToChat() : enterChat();
+}
+
+/** Return from settings to a conversation already in progress: don't re-run the
+ *  interview, and don't clear the transcript. */
+async function backToChat(){
+  S = await api('/api/status');
+  $('#setup').style.display = 'none'; $('#goalview').style.display = 'none';
+  $('#traceview').style.display = 'none';
+  $('#chat').style.display = 'flex';
+  chatChrome(true);
+  pills(window._goal || {});
+  q.focus();
+}
+</script>
+<script>
+/* ── Chat ─────────────────────────────────────────────── */
+const q = $('#q'), send = $('#send'), inner = $('#inner');
+
+/** The chat page has the marquee bar, so settings and the language switch live
+ *  on it. Other pages have no marquee, which is the only reason those float in
+ *  the top right -- and while floating they sit exactly on top of the row of
+ *  letterboard pills. */
+function chatChrome(on){
+  $('#settings').classList.toggle('on', on);
+  (on ? $('#chat header') : document.body).appendChild($('.toolbar'));
+}
+
+function openSetup(){
+  // Configured steps stay editable -- every step counts as reached, so the whole
+  // row of dots is clickable
+  step = 0; reach = STEPS.length - 1;
+  $('#chat').style.display = 'none'; $('#goalview').style.display = 'none';
+  $('#traceview').style.display = 'none';
+  $('#setup').style.display = 'flex';
+  chatChrome(false);
+  drawStep();
+}
+
+async function enterChat(){
+  S = await api('/api/status'); fetch('/api/sync', {method:'POST'});
+  $('#setup').style.display = 'none'; $('#chat').style.display = 'flex';
+  chatChrome(true);
+  CHATTED = true;
+  const g = window._goal = await api('/api/goal');
+  pills(g);
+  const resumed = await resume();
+  if(resumed) { q.placeholder = T('placeholderFollow'); q.focus(); return }
+  if(!g.has && MODE !== 'interview'){ MODE = 'interview'; startInterview(); }
+  else if(!inner.children.length) hello();
+  q.focus();
+}
+
+/** Redraw the previous conversation after a refresh, from the transcript stored
+ *  on the server. msgs cannot do this job -- it is full of tool calls and tool
+ *  results. */
+async function resume(){
+  if(!SID || inner.children.length) return false;
+  let d;
+  try { d = await api('/api/session/' + encodeURIComponent(SID)) } catch(e) { return false }
+  if(!d || !d.found || !(d.transcript || []).length){ clearSID(); return false }
+  $('.hello')?.remove();
+  for(const item of d.transcript){
+    if(item.k === 'me') mine(item.text, item.mid || '', 'chat', 0);
+    else if(item.k === 'say') said(item);
+    else if(item.k === 'rec') ticket(item.rec);
+  }
+  add(`<div class="resumed"><b>${T('intermission')}</b>${T('resumed')}<button class="linkish" id="newchat">${T('newChat')}</button></div>`);
+  $('#newchat').onclick = async () => {
+    await post('/api/session/reset', {session_id: SID});
+    clearSID(); inner.innerHTML = ''; MODE = 'chat'; hello(); q.focus();
+  };
+  return true;
+}
+
+function hello(){
+  add(`<div class="hello"><div class="presents">${T('presents')}</div>
+    <h1>${T('helloTitle')}</h1><p>${T('helloBody')}</p></div>`);
+  q.placeholder = T('placeholder');
+}
+
+function pills(g){
+  const cal = S.steps && S.steps.google;
+  // Expiry is a one-click fix. Don't let it degrade silently into "the
+  // recommendations suddenly got worse"
+  const expired = cal && cal.done && cal.expired
+    ? `<span class="pill warn" id="calfix">⚠ ${T('calExpired')}</span>` : '';
+  $('#pills').innerHTML = [expired,
+    g && g.has && g.current_step
+      ? `<span class="pill act" id="gpill" title="${T('goalOpen')}">${T('pillPath')} <b>${g.current_step}</b></span>` : '',
+    `<span class="pill">${T('pillLibrary')} <b>${S.library}</b></span>`,
+    `<span class="pill">${T('pillLocal')}</span>`].filter(Boolean).join('');
+  const gp = $('#gpill');
+  if(gp) gp.onclick = openGoal;                 // the goal sits behind this pill,
+                                                // and opening it allows editing
+  const fix = $('#calfix');
+  if(fix) fix.onclick = async () => {
+    fix.textContent = T('calReauth');
+    const r = await post('/api/auth/google/start', {});
+    if(r.error) return;
+    const j = await waitJob('google');
+    S = await api('/api/status');
+    if(j.status === 'ok') pills(window._goal || {});
+    else fix.textContent = '⚠ ' + (j.error || T('calExpired'));
+  };
+}
+
+function startInterview(){
+  $('.hello')?.remove();
+  add(`<div class="them"><small>${T('ivOpen')}</small>${T('ivIntro')}</div>`);
+  q.placeholder = T('ivPlaceholder');
+}
+
+async function interviewTurn(text){
+  IV.push({role:'user', content:text});
+  const work = add(`<div class="work live"><div>${T('working')}</div></div>`);
+  BUSY = true;
+  let r;
+  try { r = await post('/api/interview', {history:IV}) } finally { BUSY = false }
+  work.remove();
+  if(r.error){ add(`<div class="work" style="color:#c4553d">${esc(r.error)}</div>`); return }
+  if(r.question){
+    IV.push({role:'assistant', content:r.question});
+    add(`<div class="them">${esc(r.question)}</div>`); return;
+  }
+  if(r.goal){
+    MODE = 'chat'; renderPath(r.goal);
+    pills(window._goal = await api('/api/goal'));
+    add(`<div class="them"><small>${T('ivDone')}</small>${T('ivDoneBody')}</div>`);
+    q.placeholder = T('placeholder');
+  }
+}
+
+function renderPath(g){
+  const cur = g.current_step || 1;
+  add(`<div class="path">
+    <div class="eyebrow">${T('programme')}</div>
+    <h3>${esc(g.goal)}</h3><div class="rs">${esc(g.restated||'')}</div>
+    ${(g.steps||[]).map((s,i) => {
+      const n = i+1, cls = n===cur ? 'now' : (n<cur ? 'done' : '');
+      return `<div class="step ${cls}"><div class="n">${n<cur?'✓':n}</div>
+        <div><div class="nm">${esc(s.name)}${n===cur?'　'+T('pathHere'):''}</div>
+        <div class="dw">${T('pathCriterion')} ${esc(s.done_when)}</div></div></div>`}).join('')}
+  </div>`);
+}
+
+q.oninput = () => { q.style.height='auto';
+  /* box-sizing is border-box, but scrollHeight excludes the border. Writing it
+     back directly makes the composer two pixels shorter than at rest, which
+     shaves a sliver off the last line. */
+  const edge = q.offsetHeight - q.clientHeight;
+  q.style.height = Math.min(q.scrollHeight + edge, 190)+'px';
+  send.disabled = !q.value.trim() };
+/* While an IME is composing, Enter means "commit the text", not "send".
+   It shows up most clearly when typing Latin letters through a Chinese IME:
+   pressing Enter commits the letters as typed, and treating that as a send fires
+   off a half-written message.
+
+   The check is threefold because browsers order the events differently:
+     · isComposing -- the standard property; true on keydown during composition
+       in Chrome and Firefox
+     · keyCode 229 -- how older browsers say "this key belongs to the IME"
+     · justComposed -- Safari fires compositionend before keydown, by which point
+       isComposing is already false, so we have to remember it for one beat */
+let justComposed = false;
+q.addEventListener('compositionstart', () => { justComposed = true });
+q.addEventListener('compositionend', () => { setTimeout(() => { justComposed = false }, 0) });
+
+q.onkeydown = e => {
+  if(e.key !== 'Enter' || e.shiftKey) return;
+  if(e.isComposing || e.keyCode === 229 || justComposed) return;   // leave it to the IME
+  e.preventDefault(); go();
+};
+send.onclick = go;
+
+/* ── Replay: run this message again ───────────────────
+   Asking the same thing twice should give different answers -- the model is
+   stochastic, and the tools may take a different route.
+   So replay is not "send it again": the session has to be rewound to just before
+   that message was sent, or the model sees its own previous answer and the
+   replay is a copy of it.
+   Only the server can rewind (the model history, the films pitched and the turn
+   count all live there), so the UI issues a mid with every message and reports
+   it back as "rewind to here". */
+let BUSY = false;
+const newMid = () => (crypto.randomUUID ? crypto.randomUUID()
+                                        : Date.now() + '-' + Math.random()).slice(0, 18);
+
+/** The torn-off half the audience hands over. The replay button only attaches
+ *  when there is a mid -- sessions saved before this version have no checkpoint
+ *  and cannot be rewound, so don't offer a button that will only disappoint. */
+function mine(text, mid, mode, ivLen){
+  const btn = mid ? `<button class="regen" title="${T('regen')}" aria-label="${T('regen')}">
+      <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+      <path d="M21 3v5h-5"/></svg></button>` : '';
+  const el = add(`<div class="mesg">${btn}<div class="me">${esc(text)}</div></div>`);
+  const b = el.querySelector('.regen');
+  if(b){
+    // A replay discards everything after it. Whether that is "everything"
+    // depends on the transcript at the time, so it is decided on hover
+    b.onmouseenter = () => { b.title = el.nextSibling ? T('regenWipe') : T('regen') };
+    b.onclick = () => replay(el, b, text, mid, mode, ivLen);
+  }
+  return el;
+}
+
+async function replay(el, btn, text, mid, mode, ivLen){
+  if(BUSY) return;
+  while(el.nextSibling) el.nextSibling.remove();   // discard everything after this
+                                                   // message, stubs and chips included
+  btn.classList.add('spin');
+  btn.title = T('regen');
+  try {
+    // Replaying a message from the interview: that turn's exchange is cut from
+    // the history and the user goes back into the interview -- it may ask a
+    // fresh question, by which point MODE would otherwise already be chat
+    if(mode === 'interview'){
+      MODE = 'interview'; IV.length = ivLen; q.placeholder = T('ivPlaceholder');
+      await interviewTurn(text);
+    }
+    else await runChat(text, mid, true);
+  } finally { btn.classList.remove('spin'); q.focus() }
+}
+
+async function go(){
+  const text = q.value.trim(); if(!text) return;
+  $('.hello')?.remove();
+  q.value = ''; q.style.height = 'auto'; send.disabled = true;
+  const mid = newMid(), mode = MODE, ivLen = IV.length;
+  mine(text, mid, mode, ivLen);
+
+  if(mode === 'interview'){ await interviewTurn(text); send.disabled = !q.value.trim(); q.focus(); return }
+  await runChat(text, mid, false);
+}
+
+async function runChat(text, mid, regen){
+  BUSY = true; send.disabled = true;
+  const work = add(`<div class="work live"><div class="wait">${T('working')}</div></div>`);
+  try {
+  const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({text, session_id: SID, mid, regen})});
+  const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '';
+  while(true){
+    const {done, value} = await rd.read(); if(done) break;
+    buf += dec.decode(value, {stream:true});
+    const parts = buf.split('\n\n'); buf = parts.pop();
+    for(const p of parts){
+      if(!p.startsWith('data: ')) continue;
+      const m = JSON.parse(p.slice(6));
+      if(m.type === 'step'){
+        work.querySelector('.wait')?.remove();
+        work.insertAdjacentHTML('beforeend',
+          `<div><span class="t">${esc(m.tool)}</span> ${esc(JSON.stringify(m.args)).slice(0,80)}</div>`);
+        scroll();
+      } else if(m.type === 'result'){
+        const prev = (m.result || '').replace(/\s+/g, ' ').slice(0, 90);
+        work.querySelector('.wait')?.remove();
+        work.insertAdjacentHTML('beforeend',
+          `<div class="wr${m.error ? ' bad' : ''}">→ ${esc(prev)}${m.ms ? ` · ${m.ms}ms` : ''}</div>`);
+        scroll();
+      } else if(m.type === 'answer'){ work.remove(); setSID(m.session_id); said(m); }
+      else if(m.type === 'done'){ work.remove(); setSID(m.session_id); ticket(m.rec); }
+      else if(m.type === 'error'){
+        work.classList.remove('live');
+        work.innerHTML = `<div style="color:#c4553d">${esc(m.code ? TC(m.code) : m.message)}</div>` }
+    } }
+  } finally { BUSY = false }
+  send.disabled = !q.value.trim(); q.focus();
+  if(SID) q.placeholder = T('placeholderFollow');
+}
+
+/** The answer to a follow-up. They asked about this film, so answer just that
+ *  -- no new film, no new ticket stub. */
+function said(m){
+  traceBar(m);
+  if(m.error) add(`<div class="work" style="color:#c4553d">${esc(m.error)}</div>`);
+  else add(`<div class="them say">${esc(m.text)}</div>`);
+}
+
+/** The serial number on the stub. Derived deterministically from title and year,
+ *  so a refresh comes back to the same ticket rather than a new number on every
+ *  render -- which would give the whole thing away as fake at a glance. */
+function serial(r){
+  let h = 0;
+  for(const c of String(r.title || '') + String(r.year || '')) h = (h * 31 + c.codePointAt(0)) >>> 0;
+  return 'NO. ' + String(h % 1000000).padStart(6, '0');
+}
+
+function ticket(r){
+  traceBar(r);                 // the process goes above the conclusion, expandable
+  if(r.error){
+    // Show both why it failed and what it tried -- "did not converge" on its own
+    // says nothing at all
+    const bits = [];
+    if(r.first_attempt) bits.push(`${T('firstTry')}${esc(r.first_attempt)}`);
+    if(typeof r.tools_used === 'number')
+      bits.push(`${T('triedTools')} ${r.tools_used} · ${T('triedTurns')} ${r.turns}`
+                + (r.refused ? ` · ${T('blockedSeen')} ${r.refused}` : ''));
+    (r.tool_errors || []).forEach(e => bits.push(esc(e)));
+    add(`<div class="work" style="color:#c4553d">${esc(r.error)}${
+      bits.length ? `<div class="failmeta">${bits.join('<br>')}</div>` : ''}</div>`);
+    return }
+  const el = add(`<div class="ticket">
+    <div class="tk-top">
+      <div class="tk-serial">${serial(r)}</div>
+      ${r.poster ? `<img class="poster" src="${esc(r.poster)}" alt="" loading="lazy"
+        onerror="this.remove()">` : ''}
+      <div class="tk-title">${esc(r.title)}</div>
+      ${r.original_title && r.original_title !== r.title
+        ? `<div class="tk-orig">${esc(r.original_title)}</div>` : ''}
+      <div class="tk-meta">${esc(r.year)}${r.runtime_min?` · ${r.runtime_min} min`:''}${r.is_rewatch?`<span class="re">${T('rewatch')}</span>`:''}</div>
+      ${r.against_taste ? `<div class="exp">${T('againstTaste')}</div>` : ''}
+      ${typeof r.confidence === 'number' ? `<div class="conf ${r.confidence<0.6?'low':''}">
+        <span class="bar"><i style="width:${Math.round(r.confidence*100)}%"></i></span>
+        ${T('confidence')} ${Math.round(r.confidence*100)}%${r.confidence<0.6?T('confLow'):''}</div>` : ''}
+    </div>
+    <div class="tk-body">
+      ${r.synopsis ? `<div class="sec"><h4>${T('synopsis')}</h4>
+        <div class="syn">${esc(r.synopsis)}</div></div>` : ''}
+      <div class="prose">${esc(r._prose||'').trim()}</div>
+      ${r.evidence?.length ? `<div class="sec"><h4>${T('why')}</h4>
+        <ul class="ev">${r.evidence.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : ''}
+      ${r.standout ? `<div class="sec"><h4>${T('standout')}</h4>
+        <div class="res" style="border-left-color:var(--amber-dim)">${esc(r.standout)}</div></div>` : ''}
+      ${r.review ? `<div class="sec"><h4>${T('review')}</h4>
+        <div class="rev">${esc(r.review)}</div></div>` : ''}
+      ${r.reservation ? `<div class="sec"><h4>${T('dislike')}</h4>
+        <div class="res">${esc(r.reservation)}</div></div>` : ''}
+      ${r.step_rationale ? `<div class="sec"><h4>${T('step')} ${r.serves_step||'?'}</h4>
+        <div class="stepwhy">${esc(r.step_rationale)}</div></div>` : ''}
+      ${r.bail_signal ? `<div class="sec"><h4>${T('bail')}</h4>
+        <div class="bail"><span class="at">00:${String(r.bail_at_minute||20).padStart(2,'0')}:00</span>${esc(r.bail_signal)}</div></div>` : ''}
+      ${(r.where || r.imdb_id || r.justwatch) ? `<div class="sec"><h4>${T('where')}</h4>
+        ${r.where ? (r.where_link
+          ? `<a class="where" href="${esc(r.where_link)}" target="_blank"
+               title="${T('allWays')}"><b>${esc(r.where)}</b></a>`
+          : `<div class="where"><b>${esc(r.where)}</b></div>`) : ''}
+        ${r.justwatch ? `<a class="jw" target="_blank"
+          href="${esc(r.justwatch)}">${T('justwatch')} ↗</a>` : ''}
+        ${/^tt\d+$/.test(r.imdb_id||'') ? `<a class="imdb" target="_blank"
+          href="https://www.imdb.com/title/${esc(r.imdb_id)}/">${T('imdb')} ↗</a>` : ''}
+      </div>` : ''}
+    </div>
+    <div class="tk-foot"><span class="admit">${T('admit')}</span><span class="barcode"></span>
+      <span class="attr">${T('attribution')}</span></div></div>`);
+
+  const chips = document.createElement('div'); chips.className = 'chips';
+  chips.innerHTML = [['chipSwap','swapMsg'],['chipObscure','obscureMsg'],
+                     ['chipShort','shortMsg'],['chipLight','lightMsg']]
+    .map(([l,m]) => `<button class="chip" data-t="${esc(T(m))}">${T(l)}</button>`).join('')
+    + `<button class="chip keep" data-keep>${T('chipKeep')}</button>`;
+  inner.appendChild(chips); scroll();
+
+  chips.querySelectorAll('[data-t]').forEach(b => b.onclick = async () => {
+    chips.remove();
+    await post('/api/reject', {session_id: SID, note: b.dataset.t});
+    q.value = b.dataset.t; send.disabled = false; go();
+  });
+  chips.querySelector('[data-keep]').onclick = () => {
+    chips.innerHTML = `<span class="turn">${T('enjoy')}</span>`;
+    q.placeholder = T('placeholderFollow');
+  };
+}
+
+function add(html){ const d = document.createElement('div'); d.innerHTML = html;
+  const el = d.firstElementChild; inner.appendChild(el); scroll(); return el }
+function scroll(){ const s = $('#stream'); s.scrollTop = s.scrollHeight }
+
+/* ── The whole process: what was looked up, what came back ──────────────
+   They are going to spend two hours on one sentence saying "watch this
+   tonight". Why this film has to be something they can open and read for
+   themselves, not just a conclusion -- especially since the code silently
+   corrects ids and availability the model got wrong, and those corrections are
+   exactly what they should be able to see. */
+const TRACES = [];
+const TR_MARKS = ['blocked', 'nudge_submit', 'retry'];   // not tool calls -- the loop
+                                                         // correcting itself
+let TRI = -1;
+
+function traceBar(r){
+  const t = r._trace || [];
+  if(!t.length) return;
+  const i = TRACES.push({trace: t, title: r.title || '', error: r.error || ''}) - 1;
+  const calls = t.filter(e => !TR_MARKS.includes(e.tool)).length;
+  const ms = t.reduce((a, e) => a + (e.ms || 0), 0);
+  const el = add(`<button class="tracebar" data-i="${i}">⚙ <b>×${calls}</b> ${T('trTools')}
+    · <b>${(ms / 1000).toFixed(1)}s</b><span class="go">${T('trOpen')} →</span></button>`);
+  el.onclick = () => openTrace(i);
+}
+
+function openTrace(i){
+  if(!TRACES[i]) return;
+  TRI = i;
+  $('#chat').style.display = 'none'; $('#setup').style.display = 'none';
+  $('#goalview').style.display = 'none';
+  $('#traceview').style.display = 'flex';
+  chatChrome(false);
+  drawTrace();
+  $('#traceview').scrollTop = 0;
+}
+
+function closeTrace(){ $('#traceview').style.display = 'none'; TRI = -1; backToChat(); }
+
+/** Results are usually JSON and only readable once formatted. Anything else is
+ *  passed through untouched. */
+function pretty(v){
+  if(v === null || v === undefined || v === '') return '';
+  try { return JSON.stringify(JSON.parse(v), null, 1) } catch(e) { return String(v) }
+}
+
+function traceBody(e){
+  const args = e.args && Object.keys(e.args).length ? JSON.stringify(e.args) : '';
+  return `<div class="tre-b">
+    ${args ? `<div class="tre-sec">${T('trArgs')}</div><pre>${esc(pretty(args))}</pre>` : ''}
+    ${e.result ? `<div class="tre-sec">${T('trResult')}
+        <button class="tcopy">${T('trCopy')}</button></div>
+      <pre>${esc(pretty(e.result))}</pre>` : ''}
+  </div>`;
+}
+
+/** Expanding inserts DOM in place rather than repainting the page -- one repaint
+ *  of a trace dozens of steps long loses the scroll position. */
+function setRow(row, e, open){
+  row.classList.toggle('on', open);
+  let body = row.querySelector('.tre-b');
+  if(open && !body){
+    row.insertAdjacentHTML('beforeend', traceBody(e));
+    body = row.querySelector('.tre-b');
+    const cp = body.querySelector('.tcopy');
+    if(cp) cp.onclick = ev => {
+      ev.stopPropagation();
+      navigator.clipboard.writeText(e.result || '');
+      cp.textContent = T('trCopied');
+      setTimeout(() => { cp.textContent = T('trCopy') }, 1600);
+    };
+  }
+  if(body) body.hidden = !open;
+}
+
+function drawTrace(){
+  const d = TRACES[TRI];
+  if(!d) return;
+  const t = d.trace || [];
+  const calls = t.filter(e => !TR_MARKS.includes(e.tool)).length;
+  const blocked = t.filter(e => e.tool === 'blocked').length;
+  const retried = t.filter(e => e.tool === 'retry').length;
+  const ms = t.reduce((a, e) => a + (e.ms || 0), 0);
+
+  $('#tracecard').innerHTML = `
+    <div class="mark">Marquee<span class="bulbrail"></span></div><div class="tag">${T('trTag')}</div>
+    <h2>${T('trTitle')}</h2>
+    ${d.title ? `<div class="why">${T('trFor')}《${esc(d.title)}》</div>` : ''}
+    ${d.error ? `<div class="note warn" style="margin-top:0">${esc(d.error)}</div>` : ''}
+    <div class="tsum">
+      <span><b>${calls}</b> ${T('trCalls')}</span>
+      ${blocked ? `<span><b>${blocked}</b> ${T('trBlocked')}</span>` : ''}
+      ${retried ? `<span><b>${retried}</b> ${T('trRetried')}</span>` : ''}
+      <span>${T('trTook')} <b>${(ms / 1000).toFixed(1)}s</b></span>
+    </div>
+    ${t.length ? `
+      <div class="trow">
+        <div style="font-size:12.5px;color:var(--ink-3);line-height:1.7;flex:1">${T('trNote')}</div>
+        <button class="mini" id="trall">${T('trExpand')}</button>
+      </div>
+      <div class="trl">${t.map((e, n) => {
+        const cls = e.error ? ' err' : (TR_MARKS.includes(e.tool) ? ' loop' : '');
+        const args = e.args && Object.keys(e.args).length ? JSON.stringify(e.args) : '';
+        // On blocked/nudge/retry rows, the reason is what you want at a glance,
+        // not the arguments
+        const head = TR_MARKS.includes(e.tool) ? (e.result || args) : args;
+        return `<div class="tre${cls}" data-n="${n}">
+          <button class="tre-h">
+            <span class="tre-n">${String(n + 1).padStart(2, '0')}</span>
+            <span class="tre-t">${esc(e.tool)}</span>
+            <span class="tre-a">${esc(head)}</span>
+            <span class="tre-ms">${e.ms ? e.ms + 'ms' : ''}</span>
+          </button></div>`}).join('')}
+      </div>` : `<div class="note">${T('trEmpty')}</div>`}
+    <div class="row"><button class="skip" id="trclose">← ${T('backToChat')}</button></div>`;
+
+  $('#trclose').onclick = closeTrace;
+  const rows = [...$('#tracecard').querySelectorAll('.tre')];
+  rows.forEach(row => {
+    const e = t[+row.dataset.n];
+    row.querySelector('.tre-h').onclick = () => setRow(row, e, !row.classList.contains('on'));
+    if(e.error) setRow(row, e, true);      // only genuine errors expand by default;
+                                           // everything else stays one line per step
+  });
+  const all = $('#trall');
+  if(all) all.onclick = () => {
+    const open = all.textContent === T('trExpand');
+    rows.forEach(row => setRow(row, t[+row.dataset.n], open));
+    all.textContent = open ? T('trCollapse') : T('trExpand');
+  };
+}
+
+/* ── The goal: somewhere they can work on it themselves ─────────────────
+   The goal is read into every recommendation, but only the interview could
+   write it -- changing a single word meant going and finding data/goal.md.
+   This surfaces the three things worth changing: move the current step, edit the
+   text directly, and roll back to the generated version after a bad edit. */
+let GTAB = 'path';
+
+async function openGoal(){
+  const g = window._goal = await api('/api/goal');
+  $('#chat').style.display = 'none'; $('#setup').style.display = 'none';
+  $('#traceview').style.display = 'none';
+  $('#goalview').style.display = 'flex';
+  chatChrome(false);
+  drawGoal(g);
+}
+
+function closeGoal(){ $('#goalview').style.display = 'none'; backToChat(); }
+
+/** Re-run the interview without clearing the existing conversation -- just keep
+ *  asking from here. */
+function redoInterview(){
+  IV = []; MODE = 'interview';
+  $('#goalview').style.display = 'none';
+  backToChat();
+  startInterview();
+  q.focus();
+}
+
+function goalPath(g){
+  const cur = g.current_step || 1;
+  return `<div class="path" style="padding-top:8px">
+    ${(g.steps || []).map((s, i) => {
+      const n = i + 1, cls = n === cur ? 'now' : (n < cur ? 'done' : '');
+      return `<button class="step gstep ${cls}" data-step="${n}">
+        <div class="n">${n < cur ? '✓' : n}</div>
+        <div><div class="nm">${esc(s.name)}${n === cur ? '　' + T('pathHere') : ''}</div>
+          ${s.what ? `<div class="wt">${esc(s.what)}</div>` : ''}
+          <div class="dw">${T('pathCriterion')} ${esc(s.done_when)}</div>
+          ${s.est_films ? `<div class="est">≈ ${s.est_films} ${T('goalFilms')}</div>` : ''}
+          ${n === cur ? '' : `<div class="set">${T('goalSetHere')} →</div>`}
+        </div></button>`}).join('')}
+    ${g.tension && !['none', '无', ''].includes(g.tension.trim().toLowerCase())
+      ? `<div class="sec"><h4>${T('goalTension')}</h4>
+          <div class="res">${esc(g.tension)}</div></div>` : ''}
+    ${g.evidence ? `<div class="sec"><h4>${T('goalEvidence')}</h4>
+      <div class="stepwhy">${esc(g.evidence)}</div></div>` : ''}
+  </div>`;
+}
+
+function goalText(g){
+  return `<div class="note" style="margin-top:0"><b>${T('goalRead')}</b>
+      ${g.user_edited ? T('goalOwned') : T('goalHint')}</div>
+    <textarea id="gtext" spellcheck="false"
+      style="margin-top:14px">${esc(g.markdown || '')}</textarea>`;
+}
+
+function goalMeta(g){
+  return [[g.created_at, 'goalCreated'], [g.edited_at, 'goalEdited'],
+          [g.reassessed_at, 'goalReassessed']]
+    .filter(([d]) => d).map(([d, k]) => `<span>${T(k)} ${esc(d)}</span>`).join('');
+}
+
+async function goalRefresh(msg, state){
+  const g = window._goal = await api('/api/goal');
+  drawGoal(g); pills(g);
+  if(msg) vfy('#gmsg', state === undefined ? true : state, msg);
+}
+
+function drawGoal(g){
+  const card = $('#goalcard');
+  if(!g || !g.has){
+    card.innerHTML = `<div class="mark">Marquee<span class="bulbrail"></span></div><div class="tag">${T('goalTag')}</div>
+      <h2>${T('goalNone')}</h2><div class="why">${T('goalNoneWhy')}</div>
+      <div class="row"><button class="skip" id="gclose">← ${T('backToChat')}</button>
+        <button class="btn" id="gstart">${T('goalStart')}</button></div>`;
+    $('#gclose').onclick = closeGoal;
+    $('#gstart').onclick = redoInterview;
+    return;
+  }
+  const cur = g.current_step || 1;
+  card.innerHTML = `
+    <div class="mark">Marquee<span class="bulbrail"></span></div><div class="tag">${T('goalTag')}</div>
+    <h2>${esc(g.goal)}</h2>
+    ${g.restated ? `<div class="why">${esc(g.restated)}</div>` : ''}
+    <div class="gtabs">
+      <button data-tab="path" class="${GTAB === 'path' ? 'on' : ''}">${T('goalTabPath')}</button>
+      <button data-tab="text" class="${GTAB === 'text' ? 'on' : ''}">${T('goalTabText')}</button>
+    </div>
+    ${GTAB === 'path' ? goalPath(g) : goalText(g)}
+    <div class="vfy" id="gmsg"></div>
+    <div class="gmeta">${goalMeta(g)}</div>
+    <div class="row">
+      <button class="skip" id="gclose">← ${T('backToChat')}</button>
+      ${GTAB === 'path'
+        ? `<button class="mini" id="gredo">${T('goalRedo')}</button>
+           <button class="btn ghost" id="greassess">${T('goalReassess')}</button>`
+        : `${g.user_edited ? `<button class="mini" id="grevert">${T('goalRevert')}</button>` : ''}
+           <button class="btn" id="gsave">${T('goalSave')}</button>`}
+    </div>`;
+
+  card.querySelectorAll('.gtabs button').forEach(b =>
+    b.onclick = () => { GTAB = b.dataset.tab; drawGoal(g); });
+  $('#gclose').onclick = closeGoal;
+
+  card.querySelectorAll('.gstep').forEach(b => b.onclick = async () => {
+    const n = +b.dataset.step;
+    if(n === cur) return;
+    const r = await post('/api/goal/step', {step: n});
+    if(r.error) return vfy('#gmsg', false, esc(TC(r.code) || r.error));
+    goalRefresh(`${T('goalStepSet')} ${n}${T('goalStepSuffix')}`);
+  });
+
+  const redo = $('#gredo'); if(redo) redo.onclick = redoInterview;
+
+  const ra = $('#greassess');
+  if(ra) ra.onclick = async () => {
+    ra.disabled = true;
+    vfy('#gmsg', null, T('goalReassessing'));
+    const r = await post('/api/goal/reassess', {});
+    // The verdict may be unchanged, but the evidence and the next nudge are
+    // still worth showing
+    await goalRefresh();
+    if(r.error) return vfy('#gmsg', false, esc(TC(r.code) || r.error));
+    vfy('#gmsg', true,
+      (r.changed ? `${T('goalMoved')} ${r.current_step}${T('goalStepSuffix')}`
+                 : T('goalUnchanged'))
+      + (r.next_nudge ? `<br><span class="dim">${esc(r.next_nudge)}</span>` : ''));
+  };
+
+  const save = $('#gsave');
+  if(save) save.onclick = async () => {
+    save.disabled = true; save.textContent = '…';
+    const r = await post('/api/goal/markdown', {text: $('#gtext').value});
+    if(r.error){
+      save.disabled = false; save.textContent = T('goalSave');
+      return vfy('#gmsg', false, esc(TC(r.code) || r.error));
+    }
+    goalRefresh(T('goalSaved'));
+  };
+
+  // Reverting loses work, so confirm once first -- but not with a system dialog
+  const rev = $('#grevert');
+  if(rev) rev.onclick = async () => {
+    if(rev.dataset.sure !== '1'){
+      rev.dataset.sure = '1'; rev.textContent = T('goalRevertSure');
+      rev.style.color = 'var(--amber)'; rev.style.borderColor = 'var(--amber-dim)';
+      return;
+    }
+    const r = await post('/api/goal/revert', {});
+    if(r.error) return vfy('#gmsg', false, esc(TC(r.code) || r.error));
+    goalRefresh(T('goalReverted'));
+  };
+}
+
+/* ── Render / boot ────────────────────────────────────── */
+function render(){
+  $('#hint').textContent = T('hint');
+  $('#settingsLabel').textContent = T('settings');
+  if($('#traceview').style.display === 'flex'){ drawTrace(); return }
+  if($('#goalview').style.display === 'flex'){ drawGoal(window._goal || {}); return }
+  if($('#chat').style.display === 'flex'){
+    pills(window._goal || {});
+    if($('.hello')){ $('.hello').innerHTML =
+      `<div class="presents">${T('presents')}</div>
+       <h1>${T('helloTitle')}</h1><p>${T('helloBody')}</p>`; }
+    q.placeholder = MODE === 'interview' ? T('ivPlaceholder')
+                  : (SID ? T('placeholderFollow') : T('placeholder'));
+  } else if(STEPS.length){ drawStep(); }
+}
+
+$$('#langsw button').forEach(b => b.onclick = () => setLang(b.dataset.l));
+$('#settings').onclick = openSetup;
+
+(async () => {
+  document.documentElement.lang = LANG;
+  copyLabels();
+  $$('#langsw button').forEach(b => b.classList.toggle('on', b.dataset.l === LANG));
+  $('#hint').textContent = T('hint');
+  $('#settingsLabel').textContent = T('settings');   // the first paint skips render(),
+                                                     // so fill it in here
+  S = await api('/api/status'); buildSteps();
+  while(step < STEPS.length && S.steps[STEPS[step].key]?.done) step++;
+  reach = step;              // auto-skipped steps still count as reached, so their
+                             // dots stay clickable
+  if(step < STEPS.length) drawStep();
+  else { const g = await api('/api/goal'); window._goal = g; await enterChat(); }
+})();
+</script></body></html>

@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+# User data and credentials — never committed
+/data/
+*.sqlite3
+*.db
+credentials.json
+token*.json
+test-results/
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+.DS_Store
